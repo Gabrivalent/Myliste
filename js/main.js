@@ -1,4 +1,3 @@
-// js/main.js
 import {
   supabaseClient,
   currentUser,
@@ -570,12 +569,20 @@ function createPossedutiAggregatedCard(series) {
     : '';
 
   const completedHtml = item.completed ? `<span class="completed-badge">Fine</span>` : '';
-  const readBadgeClass = item.isRead ? '' : 'is-unread';
-  const readHtml = `<span class="read-badge ${readBadgeClass}">${item.isRead ? 'Letto' : 'In corso'}</span>`;
+  const readHtml = item.isRead ? `<span class="read-badge">Letto</span>` : '';
 
   const readingSubtitle = item.readingChapter 
     ? `· Cap. <span class="reading-pill-highlight">${escapeHtml(item.readingChapter)}</span>` 
     : '';
+
+  let volumeSubtitle = '';
+  if (!series.maxNumber || series.formattedSequence === 'Volume Singolo') {
+    volumeSubtitle = `<span style="color: var(--text-dim); font-size: 0.78rem;">Volume Singolo</span>`;
+  } else if (series.regularCount === 1) {
+    volumeSubtitle = `<span style="color: var(--text-dim); font-size: 0.78rem;">1 volume posseduto</span>`;
+  } else {
+    volumeSubtitle = `<span>Volumi: <strong style="color: var(--text-primary); font-size: 0.8rem;">${escapeHtml(series.formattedSequence)}</strong> (${series.regularCount} vol.)</span>`;
+  }
 
   const displayNumHtml = series.maxNumber ? `<span class="item-num">#${escapeHtml(series.maxNumber)}</span>` : '';
 
@@ -590,7 +597,7 @@ function createPossedutiAggregatedCard(series) {
         </div>
         <span class="item-name">${escapeHtml(item.title)}</span>
         <div class="item-meta-subtitle">
-          <span>Volumi: <strong style="color: var(--text-primary);">${escapeHtml(series.formattedSequence)}</strong> (${series.regularCount} vol.)</span>
+          ${volumeSubtitle}
           ${readingSubtitle}
         </div>
       </div>
