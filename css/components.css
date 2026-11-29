@@ -792,3 +792,42 @@ div:has(> #seriesSearchInput),
   color: var(--text-dim);
   margin-top: 3px;
 }
+
+/* Prende qualsiasi contenitore che racchiude i controlli principali e lo trasforma in riga */
+:has(> #seriesSearchInput),
+:has(> #categoryFilter),
+:has(> #toggleSortBtn) {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+/* Evita che i div wrapper dell'input di ricerca occupino il 100% da soli */
+div:has(#seriesSearchInput) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  width: auto !important;
+  max-width: 320px !important;
+  margin: 0 !important;
+}
+
+#seriesSearchInput {
+  display: inline-block !important;
+  width: 260px !important;
+  margin: 0 !important;
+}
+
+#categoryFilter,
+#moreActionsBtn,
+#toggleSortBtn,
+#openBatchTopBtn,
+#historyDropdownBtn {
+  display: inline-flex !important;
+  vertical-align: middle !important;
+  margin: 0 !important;
+  width: auto !important;
+}
