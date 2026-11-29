@@ -1,8 +1,161 @@
+/* ==========================================================================
+   LAYOUT GENERALE E GRIGLIA
+   ========================================================================== */
+
 #contentList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px;
 }
+
+/* ==========================================================================
+   TOOLBAR SUPERIORE E CONTROLLI (RICERCA, FILTRI, BOTTONI)
+   ========================================================================== */
+
+.top-bar,
+.navbar-top,
+.controls-toolbar,
+.search-filter-wrapper,
+header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin-bottom: 8px !important;
+}
+
+/* Container di ricerca */
+div:has(> #seriesSearchInput),
+.search-box-wrapper,
+.search-container {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 1 1 260px !important;
+  max-width: 380px !important;
+  margin: 0 !important;
+}
+
+#seriesSearchInput {
+  width: 100% !important;
+  height: 36px !important;
+  background: var(--bg-input, #161b22) !important;
+  border: 1px solid var(--border-input, #30363d) !important;
+  border-radius: 8px !important;
+  color: #fff !important;
+  padding: 0 12px !important;
+  font-size: 0.85rem !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.15s ease !important;
+}
+
+#seriesSearchInput:focus {
+  border-color: var(--accent-cyan, #38bdf8) !important;
+}
+
+/* Select categoria */
+#categoryFilter {
+  height: 36px !important;
+  background: var(--bg-item-inner, #161b22) !important;
+  border: 1px solid var(--border-card, #30363d) !important;
+  color: var(--text-primary, #e6edf3) !important;
+  border-radius: 8px !important;
+  padding: 0 10px !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.15s ease !important;
+}
+
+#categoryFilter:focus,
+#categoryFilter:hover {
+  border-color: var(--accent-cyan, #38bdf8) !important;
+}
+
+/* Pulsanti della toolbar */
+.toolbar-btn,
+#moreActionsBtn,
+#toggleSortBtn,
+#openBatchTopBtn,
+#historyDropdownBtn {
+  height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  background: var(--bg-item-inner, #161b22) !important;
+  border: 1px solid var(--border-card, #30363d) !important;
+  color: var(--text-primary, #e6edf3) !important;
+  border-radius: 8px !important;
+  padding: 0 12px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  transition: all 0.15s ease !important;
+}
+
+#moreActionsBtn {
+  width: 36px !important;
+  padding: 0 !important;
+}
+
+.toolbar-btn:hover,
+#moreActionsBtn:hover,
+#toggleSortBtn:hover,
+#openBatchTopBtn:hover,
+#historyDropdownBtn:hover {
+  border-color: var(--accent-cyan, #38bdf8) !important;
+  color: #fff !important;
+}
+
+/* Riga dei chip (Tutti, Valutati, Da iniziare) */
+#timeFilterRow {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  margin: 6px 0 14px 0 !important;
+  padding: 0 !important;
+}
+
+.time-chip {
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  background: var(--bg-item-inner, #161b22) !important;
+  border: 1px solid var(--border-card, #30363d) !important;
+  color: var(--text-dim, #8b949e) !important;
+  border-radius: 14px !important;
+  padding: 0 12px !important;
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.time-chip:hover {
+  color: #fff !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+.time-chip.active {
+  background: rgba(56, 189, 248, 0.12) !important;
+  color: var(--accent-cyan, #38bdf8) !important;
+  border-color: var(--accent-cyan, #38bdf8) !important;
+}
+
+/* ==========================================================================
+   CARD ELEMENTO
+   ========================================================================== */
 
 .item-card {
   position: relative;
@@ -92,7 +245,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 
 .item-meta-subtitle {
   font-size: 0.78rem;
@@ -315,6 +467,10 @@
   }
 }
 
+/* ==========================================================================
+   DIVISORI E JUMP BAR
+   ========================================================================== */
+
 .section-group-divider {
   grid-column: 1 / -1;
   display: flex;
@@ -437,6 +593,10 @@
   color: var(--accent-cyan);
   transform: scale(1.3);
 }
+
+/* ==========================================================================
+   FINESTRE MODALI E FORM
+   ========================================================================== */
 
 .modal-backdrop {
   position: fixed;
@@ -632,200 +792,3 @@
   color: var(--text-dim);
   margin-top: 3px;
 }
-
-/* Barra superiore di controllo (Ricerca e filtri) */
-.controls-toolbar,
-.top-bar-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-/* Input di ricerca */
-#seriesSearchInput {
-  background: var(--bg-input, #161b22);
-  border: 1px solid var(--border-input, #30363d);
-  border-radius: 8px;
-  color: #fff;
-  padding: 8px 12px;
-  font-size: 0.88rem;
-  outline: none;
-  min-width: 220px;
-}
-
-#seriesSearchInput:focus {
-  border-color: var(--accent-cyan, #38bdf8);
-}
-
-/* Select categoria e bottoni toolbar */
-#categoryFilter,
-.toolbar-btn,
-#toggleSortBtn,
-#openBatchTopBtn,
-#historyDropdownBtn {
-  background: var(--bg-item-inner, #161b22);
-  border: 1px solid var(--border-card, #30363d);
-  color: var(--text-primary, #e6edf3);
-  border-radius: 8px;
-  padding: 7px 12px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.15s ease;
-}
-
-#categoryFilter:hover,
-.toolbar-btn:hover,
-#toggleSortBtn:hover,
-#openBatchTopBtn:hover,
-#historyDropdownBtn:hover {
-  border-color: var(--accent-cyan, #38bdf8);
-  color: #fff;
-}
-
-/* Riga filtri (Tutti, Valutati, Da iniziare) */
-#timeFilterRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.time-chip {
-  background: var(--bg-item-inner, #161b22);
-  border: 1px solid var(--border-card, #30363d);
-  color: var(--text-dim, #8b949e);
-  border-radius: 20px;
-  padding: 5px 12px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.time-chip:hover {
-  color: #fff;
-  border-color: rgba(56, 189, 248, 0.4);
-}
-
-.time-chip.active {
-  background: rgba(56, 189, 248, 0.12);
-  color: var(--accent-cyan, #38bdf8);
-  border-color: var(--accent-cyan, #38bdf8);
-}
-
-/* Container principale della toolbar superiore */
-.controls-toolbar,
-.top-bar-controls,
-.search-filter-wrapper {
-  display: flex !important;
-  align-items: center !important;
-  flex-wrap: wrap !important;
-  gap: 8px !important;
-  margin-bottom: 12px !important;
-  width: 100% !important;
-}
-
-/* Riga ricerca + categoria + pulsanti principali in linea */
-.search-box-wrapper,
-.search-container {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  flex: 1 1 auto !important;
-  min-width: 240px !important;
-}
-
-#seriesSearchInput {
-  flex: 1 !important;
-  background: var(--bg-input, #161b22) !important;
-  border: 1px solid var(--border-input, #30363d) !important;
-  border-radius: 8px !important;
-  color: #fff !important;
-  padding: 8px 12px !important;
-  font-size: 0.85rem !important;
-  height: 36px !important;
-  box-sizing: border-box !important;
-}
-
-#categoryFilter {
-  height: 36px !important;
-  background: var(--bg-item-inner, #161b22) !important;
-  border: 1px solid var(--border-card, #30363d) !important;
-  color: var(--text-primary, #e6edf3) !important;
-  border-radius: 8px !important;
-  padding: 0 10px !important;
-  font-size: 0.82rem !important;
-  cursor: pointer !important;
-  box-sizing: border-box !important;
-}
-
-/* Tutti i bottoni della toolbar: stessa altezza, allineati */
-.icon-btn,
-#moreActionsBtn,
-#toggleSortBtn,
-#openBatchTopBtn,
-#historyDropdownBtn {
-  height: 36px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
-  background: var(--bg-item-inner, #161b22) !important;
-  border: 1px solid var(--border-card, #30363d) !important;
-  color: var(--text-primary, #e6edf3) !important;
-  border-radius: 8px !important;
-  padding: 0 12px !important;
-  font-size: 0.8rem !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  white-space: nowrap !important;
-  box-sizing: border-box !important;
-}
-
-#moreActionsBtn {
-  width: 36px !important;
-  padding: 0 !important;
-}
-
-/* Riga filtri temporali / stato (Tutti, Valutati, Da iniziare) */
-#timeFilterRow {
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  width: 100% !important;
-  margin-top: 2px !important;
-  margin-bottom: 12px !important;
-}
-
-.time-chip {
-  height: 28px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  background: var(--bg-item-inner, #161b22) !important;
-  border: 1px solid var(--border-card, #30363d) !important;
-  color: var(--text-dim, #8b949e) !important;
-  border-radius: 14px !important;
-  padding: 0 12px !important;
-  font-size: 0.76rem !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  transition: all 0.15s ease !important;
-}
-
-.time-chip:hover {
-  color: #fff !important;
-  border-color: rgba(56, 189, 248, 0.4) !important;
-}
-
-.time-chip.active {
-  background: rgba(56, 189, 248, 0.12) !important;
-  color: var(--accent-cyan, #38bdf8) !important;
-  border-color: var(--accent-cyan, #38bdf8) !important;
-}
-
