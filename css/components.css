@@ -632,3 +632,89 @@
   color: var(--text-dim);
   margin-top: 3px;
 }
+
+/* Barra superiore di controllo (Ricerca e filtri) */
+.controls-toolbar,
+.top-bar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* Input di ricerca */
+#seriesSearchInput {
+  background: var(--bg-input, #161b22);
+  border: 1px solid var(--border-input, #30363d);
+  border-radius: 8px;
+  color: #fff;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  outline: none;
+  min-width: 220px;
+}
+
+#seriesSearchInput:focus {
+  border-color: var(--accent-cyan, #38bdf8);
+}
+
+/* Select categoria e bottoni toolbar */
+#categoryFilter,
+.toolbar-btn,
+#toggleSortBtn,
+#openBatchTopBtn,
+#historyDropdownBtn {
+  background: var(--bg-item-inner, #161b22);
+  border: 1px solid var(--border-card, #30363d);
+  color: var(--text-primary, #e6edf3);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+#categoryFilter:hover,
+.toolbar-btn:hover,
+#toggleSortBtn:hover,
+#openBatchTopBtn:hover,
+#historyDropdownBtn:hover {
+  border-color: var(--accent-cyan, #38bdf8);
+  color: #fff;
+}
+
+/* Riga filtri (Tutti, Valutati, Da iniziare) */
+#timeFilterRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.time-chip {
+  background: var(--bg-item-inner, #161b22);
+  border: 1px solid var(--border-card, #30363d);
+  color: var(--text-dim, #8b949e);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.time-chip:hover {
+  color: #fff;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.time-chip.active {
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--accent-cyan, #38bdf8);
+  border-color: var(--accent-cyan, #38bdf8);
+}
