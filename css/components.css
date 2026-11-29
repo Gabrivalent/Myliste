@@ -1,11 +1,40 @@
-/* Griglia responsive fluida: niente titoli tagliati */
 #contentList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px;
 }
 
-/* Transizione ed hover morbido sulle card */
+.section-group-divider {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 6px;
+  padding: 4px 0;
+}
+
+.section-group-divider:first-child {
+  margin-top: 4px;
+}
+
+.section-group-badge {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.section-group-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border-card);
+}
+
 .item-card {
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -16,12 +45,10 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
-/* Micro-feedback sui pulsanti */
 .quick-plus-btn:active, .check-btn:active {
   transform: scale(0.92);
 }
 
-/* Nasconde il cestino continuo: appare solo al passaggio del mouse su desktop */
 .item-card .delete-card-btn {
   opacity: 0;
   pointer-events: none;
@@ -33,7 +60,6 @@
   pointer-events: auto;
 }
 
-/* Su touch/mobile il cestino rimane accessibile senza hover */
 @media (hover: none) {
   .item-card .delete-card-btn {
     opacity: 0.6;
