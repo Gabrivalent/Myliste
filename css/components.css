@@ -718,3 +718,114 @@
   color: var(--accent-cyan, #38bdf8);
   border-color: var(--accent-cyan, #38bdf8);
 }
+
+/* Container principale della toolbar superiore */
+.controls-toolbar,
+.top-bar-controls,
+.search-filter-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+  width: 100% !important;
+}
+
+/* Riga ricerca + categoria + pulsanti principali in linea */
+.search-box-wrapper,
+.search-container {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 1 1 auto !important;
+  min-width: 240px !important;
+}
+
+#seriesSearchInput {
+  flex: 1 !important;
+  background: var(--bg-input, #161b22) !important;
+  border: 1px solid var(--border-input, #30363d) !important;
+  border-radius: 8px !important;
+  color: #fff !important;
+  padding: 8px 12px !important;
+  font-size: 0.85rem !important;
+  height: 36px !important;
+  box-sizing: border-box !important;
+}
+
+#categoryFilter {
+  height: 36px !important;
+  background: var(--bg-item-inner, #161b22) !important;
+  border: 1px solid var(--border-card, #30363d) !important;
+  color: var(--text-primary, #e6edf3) !important;
+  border-radius: 8px !important;
+  padding: 0 10px !important;
+  font-size: 0.82rem !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+
+/* Tutti i bottoni della toolbar: stessa altezza, allineati */
+.icon-btn,
+#moreActionsBtn,
+#toggleSortBtn,
+#openBatchTopBtn,
+#historyDropdownBtn {
+  height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  background: var(--bg-item-inner, #161b22) !important;
+  border: 1px solid var(--border-card, #30363d) !important;
+  color: var(--text-primary, #e6edf3) !important;
+  border-radius: 8px !important;
+  padding: 0 12px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+
+#moreActionsBtn {
+  width: 36px !important;
+  padding: 0 !important;
+}
+
+/* Riga filtri temporali / stato (Tutti, Valutati, Da iniziare) */
+#timeFilterRow {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  margin-top: 2px !important;
+  margin-bottom: 12px !important;
+}
+
+.time-chip {
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  background: var(--bg-item-inner, #161b22) !important;
+  border: 1px solid var(--border-card, #30363d) !important;
+  color: var(--text-dim, #8b949e) !important;
+  border-radius: 14px !important;
+  padding: 0 12px !important;
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.time-chip:hover {
+  color: #fff !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+.time-chip.active {
+  background: rgba(56, 189, 248, 0.12) !important;
+  color: var(--accent-cyan, #38bdf8) !important;
+  border-color: var(--accent-cyan, #38bdf8) !important;
+}
+
