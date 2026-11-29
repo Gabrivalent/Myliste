@@ -132,6 +132,8 @@ const loginSubmitBtn = document.getElementById('loginSubmitBtn');
 const authErrorMsg = document.getElementById('authErrorMsg');
 const logoutBtn = document.getElementById('logoutBtn');
 
+let alphabetRailElement = null;
+
 if (toggleSidebarBtn && twitchSidebar) {
   toggleSidebarBtn.addEventListener('click', () => {
     twitchSidebar.classList.toggle('collapsed');
@@ -335,6 +337,7 @@ function sortItems(itemsArray) {
 function createSectionDivider(label) {
   const div = document.createElement('div');
   div.className = 'section-group-divider';
+  div.id = `group_section_${encodeURIComponent(label)}`;
   div.innerHTML = `
     <span class="section-group-badge">${escapeHtml(label)}</span>
     <span class="section-group-line"></span>
@@ -377,6 +380,39 @@ function getGroupKeyForCard(item, sortMode, setType) {
   return '';
 }
 
+function updateAlphabetRail(presentGroups) {
+  if (alphabetRailElement) {
+    alphabetRailElement.remove();
+    alphabetRailElement = null;
+  }
+
+  const isNameSort = getCurrentSortMode() === 'name';
+  if (!isNameSort || !presentGroups || presentGroups.length <= 2) return;
+
+  const rail = document.createElement('div');
+  rail.className = 'alphabet-jump-rail';
+
+  presentGroups.forEach(grp => {
+    const letterBtn = document.createElement('div');
+    letterBtn.className = 'alphabet-jump-letter';
+    letterBtn.textContent = grp === '0 - 9' ? '#' : grp;
+    letterBtn.title = `Salta a ${grp}`;
+
+    letterBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetEl = document.getElementById(`group_section_${encodeURIComponent(grp)}`);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    rail.appendChild(letterBtn);
+  });
+
+  document.body.appendChild(rail);
+  alphabetRailElement = rail;
+}
+
 export function renderList() {
   contentList.innerHTML = '';
   purchasedList.innerHTML = '';
@@ -409,14 +445,17 @@ function renderPurchasesLayout(items) {
   if (purchasedItems.length > 0) {
     purchasedSection.style.display = 'block';
     purchasedCount.textContent = purchasedItems.length;
+    const purchasedFrag = document.createDocumentFragment();
     sortItems(purchasedItems).forEach(item => {
-      purchasedList.appendChild(createItemCard(item, true));
+      purchasedFrag.appendChild(createItemCard(item, true));
     });
+    purchasedList.appendChild(purchasedFrag);
   } else {
     purchasedSection.style.display = 'none';
   }
 
   if (activeItems.length === 0 && purchasedItems.length === 0) {
+    updateAlphabetRail([]);
     if (state.searchSeriesQuery) {
       contentList.innerHTML = `
         <div class="empty-state-box">
@@ -438,15 +477,21 @@ function renderPurchasesLayout(items) {
   const sortedActive = sortItems(activeItems);
   const currentMode = getCurrentSortMode();
   let currentGroup = null;
+  const groupsList = [];
+  const fragment = document.createDocumentFragment();
 
   sortedActive.forEach(item => {
     const groupKey = getGroupKeyForCard(item, currentMode, 'Acquisti');
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
-      contentList.appendChild(createSectionDivider(currentGroup));
+      groupsList.push(currentGroup);
+      fragment.appendChild(createSectionDivider(currentGroup));
     }
-    contentList.appendChild(createItemCard(item, false));
+    fragment.appendChild(createItemCard(item, false));
   });
+
+  contentList.appendChild(fragment);
+  updateAlphabetRail(groupsList);
 }
 
 function formatVolumeSequence(numbersArray) {
@@ -468,6 +513,7 @@ function renderPossedutiAggregatedLayout(items) {
   const filtered = items.filter(matchesActiveFilter);
 
   if (filtered.length === 0) {
+    updateAlphabetRail([]);
     contentList.innerHTML = `<div class="empty-state-box">Nessun volume posseduto con questi filtri.</div>`;
     return;
   }
@@ -477,14 +523,21 @@ function renderPossedutiAggregatedLayout(items) {
   if (state.activeTimeFilter === 'variant') {
     const sortedVariants = sortItems(filtered);
     let currentGroup = null;
+    const groupsList = [];
+    const fragment = document.createDocumentFragment();
+
     sortedVariants.forEach(item => {
       const groupKey = getGroupKeyForCard(item, currentMode, 'Posseduti');
       if (groupKey && groupKey !== currentGroup) {
         currentGroup = groupKey;
-        contentList.appendChild(createSectionDivider(currentGroup));
+        groupsList.push(currentGroup);
+        fragment.appendChild(createSectionDivider(currentGroup));
       }
-      contentList.appendChild(createItemCard(item, false));
+      fragment.appendChild(createItemCard(item, false));
     });
+
+    contentList.appendChild(fragment);
+    updateAlphabetRail(groupsList);
     return;
   }
 
@@ -538,15 +591,21 @@ function renderPossedutiAggregatedLayout(items) {
   });
 
   let currentGroup = null;
+  const groupsList = [];
+  const fragment = document.createDocumentFragment();
 
   aggregatedSeriesList.forEach(series => {
     const groupKey = getGroupKeyForCard(series, currentMode, 'Posseduti');
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
-      contentList.appendChild(createSectionDivider(currentGroup));
+      groupsList.push(currentGroup);
+      fragment.appendChild(createSectionDivider(currentGroup));
     }
-    contentList.appendChild(createPossedutiAggregatedCard(series));
+    fragment.appendChild(createPossedutiAggregatedCard(series));
   });
+
+  contentList.appendChild(fragment);
+  updateAlphabetRail(groupsList);
 }
 
 function createPossedutiAggregatedCard(series) {
@@ -836,6 +895,7 @@ function renderStandardLayout(items) {
   const filtered = items.filter(matchesActiveFilter);
 
   if (filtered.length === 0) {
+    updateAlphabetRail([]);
     contentList.innerHTML = `<div class="empty-state-box">Nessun elemento presente in "${state.activeSet}".</div>`;
     return;
   }
@@ -843,12 +903,15 @@ function renderStandardLayout(items) {
   const sorted = sortItems(filtered);
   const currentMode = getCurrentSortMode();
   let currentGroup = null;
+  const groupsList = [];
+  const fragment = document.createDocumentFragment();
 
   sorted.forEach((item, index) => {
     const groupKey = getGroupKeyForCard(item, currentMode, state.activeSet);
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
-      contentList.appendChild(createSectionDivider(currentGroup));
+      groupsList.push(currentGroup);
+      fragment.appendChild(createSectionDivider(currentGroup));
     }
 
     let medal = null;
@@ -857,8 +920,11 @@ function renderStandardLayout(items) {
       else if (index === 1) medal = '🥈';
       else if (index === 2) medal = '🥉';
     }
-    contentList.appendChild(createItemCard(item, false, medal));
+    fragment.appendChild(createItemCard(item, false, medal));
   });
+
+  contentList.appendChild(fragment);
+  updateAlphabetRail(groupsList);
 }
 
 export function syncPurchasedWithPosseduti(purchasedItem) {
