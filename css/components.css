@@ -191,7 +191,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   width: 100%;
   margin-bottom: 12px;
 }
@@ -328,7 +328,7 @@ body {
 }
 
 /* ==========================================================================
-   RIGA FILTRI STATO / TEMPORALI
+   RIGA FILTRI STATO
    ========================================================================== */
 
 .time-filter-row {
@@ -367,14 +367,14 @@ body {
 }
 
 /* ==========================================================================
-   GRIGLIA DELLE CARD (CARDS-FLOW)
+   GRIGLIA E CARD
    ========================================================================== */
 
 .cards-flow {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .item-card {
@@ -426,7 +426,7 @@ body {
 .card-left-section {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
 }
@@ -454,7 +454,7 @@ body {
 }
 
 .item-name {
-  font-size: 1rem;
+  font-size: 0.96rem;
   font-weight: 600;
   color: #fff;
   white-space: nowrap;
@@ -476,21 +476,23 @@ body {
   font-weight: 700;
 }
 
+/* Sezione destra fissa e sempre visibile */
 .card-right-section {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
 }
 
 .item-num {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 800;
   color: #38bdf8;
   background: rgba(56, 189, 248, 0.1);
   padding: 3px 8px;
   border-radius: 6px;
   border: 1px solid rgba(56, 189, 248, 0.25);
+  white-space: nowrap;
 }
 
 .quick-plus-btn {
@@ -503,6 +505,7 @@ body {
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
 }
 
 .quick-plus-btn:hover {
@@ -675,7 +678,7 @@ body {
 }
 
 /* ==========================================================================
-   DIVISORI SEZIONI E JUMP BAR ALFABETICA
+   DIVISORI SEZIONI E JUMP BAR
    ========================================================================== */
 
 .section-group-divider {
@@ -738,29 +741,29 @@ body {
 
 .alphabet-jump-rail {
   position: fixed;
-  right: 6px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: rgba(13, 17, 23, 0.85);
-  backdrop-filter: blur(6px);
-  border: 1px solid #30363d;
-  border-radius: 16px;
-  padding: 6px 3px;
+  background: rgba(13, 17, 23, 0.65);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(48, 54, 61, 0.5);
+  border-radius: 14px;
+  padding: 4px 2px;
   z-index: 95;
   user-select: none;
   touch-action: none;
 }
 
 .alphabet-jump-letter {
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 800;
   color: #8b949e;
-  padding: 2px 4px;
+  padding: 1px 3px;
   cursor: pointer;
-  line-height: 1.1;
+  line-height: 1.15;
   transition: color 0.1s ease, transform 0.1s ease;
 }
 
@@ -1097,7 +1100,7 @@ body {
   }
 
   .main-content-area {
-    padding: 12px 12px 90px 12px !important;
+    padding: 12px 14px 100px 14px !important;
     width: 100% !important;
   }
 
@@ -1174,7 +1177,6 @@ body {
 
   .item-name {
     font-size: 0.92rem !important;
-    max-width: calc(100vw - 165px) !important;
   }
 
   .item-num {
@@ -1245,21 +1247,26 @@ body {
     height: 20px !important;
   }
 
+  /* FAB rialzato sopra la bottom bar */
   .fab-btn {
-    bottom: 74px !important;
-    right: 16px !important;
-    width: 48px !important;
-    height: 48px !important;
+    bottom: 76px !important;
+    right: 18px !important;
+    width: 50px !important;
+    height: 50px !important;
+    z-index: 9998 !important;
   }
 
+  /* Jump bar alfabetica: ultra-compatta a destra */
   .alphabet-jump-rail {
     right: 2px !important;
-    padding: 4px 1px !important;
-    background: rgba(13, 17, 23, 0.9) !important;
+    padding: 2px 1px !important;
+    background: rgba(13, 17, 23, 0.45) !important;
+    border: none !important;
   }
 
   .alphabet-jump-letter {
-    font-size: 0.58rem !important;
+    font-size: 0.54rem !important;
     padding: 1px 2px !important;
+    opacity: 0.7;
   }
 }
