@@ -1,32 +1,26 @@
-/* ==========================================================================
-   RESET GLOBALE & ARCHITETTURA LAYOUT
-   ========================================================================== */
-
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-body {
+html, body {
   background-color: #0d1117;
   color: #e6edf3;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   min-height: 100vh;
   width: 100%;
+  max-width: 100%;
   overflow-x: hidden;
 }
 
 .site-layout {
-  display: flex !important;
-  flex-direction: row !important;
-  width: 100vw;
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
 }
-
-/* ==========================================================================
-   SIDEBAR DESKTOP (TWITCH STYLE)
-   ========================================================================== */
 
 .twitch-sidebar {
   width: 240px;
@@ -72,6 +66,7 @@ body {
   height: 10px;
   border-radius: 50%;
   background: #8b949e;
+  flex-shrink: 0;
 }
 
 .brand-dot.online {
@@ -175,14 +170,11 @@ body {
   gap: 4px;
 }
 
-/* ==========================================================================
-   MAIN CONTENT AREA & TOP APP BAR
-   ========================================================================== */
-
 .main-content-area {
   flex: 1;
   min-width: 0;
-  padding: 20px 28px;
+  width: 100%;
+  padding: 20px 36px 40px 28px;
   display: flex;
   flex-direction: column;
 }
@@ -191,7 +183,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
   margin-bottom: 12px;
 }
@@ -223,6 +215,7 @@ body {
   color: #fff;
   font-size: 0.9rem;
   width: 100%;
+  min-width: 0;
 }
 
 .clear-search-btn {
@@ -237,6 +230,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .filter-dropdown-pill select {
@@ -327,10 +321,6 @@ body {
   color: #38bdf8;
 }
 
-/* ==========================================================================
-   RIGA FILTRI STATO
-   ========================================================================== */
-
 .time-filter-row {
   display: flex;
   align-items: center;
@@ -352,6 +342,7 @@ body {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -366,11 +357,8 @@ body {
   border-color: #38bdf8;
 }
 
-/* ==========================================================================
-   GRIGLIA E CARD
-   ========================================================================== */
-
-.cards-flow {
+.cards-flow,
+#contentList {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -379,6 +367,8 @@ body {
 
 .item-card {
   position: relative;
+  width: 100%;
+  min-width: 0;
   background: #161b22;
   border: 1px solid #21262d;
   border-radius: 12px;
@@ -401,6 +391,10 @@ body {
 .item-card.compact-purchased {
   opacity: 0.65;
   background: rgba(22, 27, 34, 0.5);
+}
+
+.item-card.compact-purchased:hover {
+  opacity: 0.95;
 }
 
 .item-card.status-green {
@@ -427,8 +421,9 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .item-main-details {
@@ -436,7 +431,8 @@ body {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0;
+  overflow: hidden;
 }
 
 .item-tags-row {
@@ -460,6 +456,7 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: block;
 }
 
 .item-meta-subtitle {
@@ -476,12 +473,11 @@ body {
   font-weight: 700;
 }
 
-/* Sezione destra fissa e sempre visibile */
 .card-right-section {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  flex-shrink: 0 !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .item-num {
@@ -527,6 +523,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .custom-checkbox {
@@ -563,6 +560,7 @@ body {
   background: #21262d;
   border: 1px solid #30363d;
   color: #8b949e;
+  white-space: nowrap;
 }
 
 .date-badge.badge-today {
@@ -585,6 +583,7 @@ body {
   background: rgba(249, 115, 22, 0.15);
   color: #f97316;
   border: 1px solid rgba(249, 115, 22, 0.3);
+  white-space: nowrap;
 }
 
 .read-badge,
@@ -613,6 +612,7 @@ body {
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 6px;
+  white-space: nowrap;
 }
 
 .score-badge-100.score-high {
@@ -643,6 +643,7 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 
 .icon-btn.delete-card-btn {
@@ -677,10 +678,6 @@ body {
   }
 }
 
-/* ==========================================================================
-   DIVISORI SEZIONI E JUMP BAR
-   ========================================================================== */
-
 .section-group-divider {
   grid-column: 1 / -1;
   display: flex;
@@ -689,6 +686,10 @@ body {
   margin: 18px 0 6px;
   padding: 4px 0;
   scroll-margin-top: 80px;
+}
+
+.section-group-divider:first-child {
+  margin-top: 4px;
 }
 
 .section-group-badge {
@@ -741,27 +742,27 @@ body {
 
 .alphabet-jump-rail {
   position: fixed;
-  right: 4px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: rgba(13, 17, 23, 0.65);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(48, 54, 61, 0.5);
+  background: rgba(13, 17, 23, 0.75);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(48, 54, 61, 0.6);
   border-radius: 14px;
-  padding: 4px 2px;
+  padding: 5px 3px;
   z-index: 95;
   user-select: none;
   touch-action: none;
 }
 
 .alphabet-jump-letter {
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   font-weight: 800;
   color: #8b949e;
-  padding: 1px 3px;
+  padding: 1px 4px;
   cursor: pointer;
   line-height: 1.15;
   transition: color 0.1s ease, transform 0.1s ease;
@@ -772,10 +773,6 @@ body {
   color: #38bdf8;
   transform: scale(1.3);
 }
-
-/* ==========================================================================
-   SEZIONE GIÀ ACQUISTATI (ACCORDION)
-   ========================================================================== */
 
 .purchased-section {
   margin-top: 24px;
@@ -825,14 +822,10 @@ body {
   display: flex;
 }
 
-/* ==========================================================================
-   PULSANTE FLOTTANTE (+) & TOAST
-   ========================================================================== */
-
 .fab-btn {
   position: fixed;
   bottom: 24px;
-  right: 24px;
+  right: 28px;
   width: 56px;
   height: 56px;
   border-radius: 28px;
@@ -886,10 +879,6 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
-
-/* ==========================================================================
-   MODALI & SCHERMATA LOGIN
-   ========================================================================== */
 
 .auth-overlay {
   position: fixed;
@@ -966,7 +955,8 @@ body {
   margin-bottom: 18px;
 }
 
-.modal-header h2, .modal-header h3 {
+.modal-header h2,
+.modal-header h3 {
   font-size: 1.2rem;
   font-weight: 700;
   color: #fff;
@@ -1087,25 +1077,76 @@ body {
   user-select: none;
 }
 
-/* ==========================================================================
-   OTTIMIZZAZIONE MOBILE & SMARTPHONE
-   ========================================================================== */
+.manage-cat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.cat-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cat-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.stat-cat-row-detailed {
+  margin-bottom: 12px;
+}
+
+.stat-cat-row-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.stat-cat-progress-bg {
+  width: 100%;
+  height: 6px;
+  background: #0d1117;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.stat-cat-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.stat-cat-meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #8b949e;
+  margin-top: 3px;
+}
 
 @media (max-width: 768px) {
   .site-layout {
     flex-direction: column !important;
     width: 100% !important;
-    min-height: 100vh !important;
+    max-width: 100% !important;
     overflow-x: hidden !important;
   }
 
   .main-content-area {
-    padding: 12px 14px 100px 14px !important;
     width: 100% !important;
+    max-width: 100% !important;
+    padding: 12px 12px 96px 12px !important;
+    overflow-x: hidden !important;
   }
 
   .top-app-bar {
-    display: flex !important;
     flex-direction: column !important;
     gap: 8px !important;
     margin-bottom: 10px !important;
@@ -1119,12 +1160,12 @@ body {
 
   .top-bar-actions {
     width: 100% !important;
-    display: flex !important;
     gap: 8px !important;
   }
 
   .filter-dropdown-pill {
     flex: 1 !important;
+    min-width: 0 !important;
   }
 
   .filter-dropdown-pill select {
@@ -1166,17 +1207,39 @@ body {
 
   .cards-flow,
   #contentList {
-    grid-template-columns: 1fr !important;
-    gap: 10px !important;
     width: 100% !important;
+    max-width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
   }
 
   .item-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
     padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  .card-left-section {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .item-main-details {
+    min-width: 0 !important;
+    overflow: hidden !important;
   }
 
   .item-name {
     font-size: 0.92rem !important;
+    max-width: 100% !important;
+  }
+
+  .card-right-section {
+    flex-shrink: 0 !important;
+    gap: 6px !important;
   }
 
   .item-num {
@@ -1187,6 +1250,10 @@ body {
   .quick-plus-btn {
     padding: 3px 6px !important;
     font-size: 0.74rem !important;
+  }
+
+  .icon-btn.delete-card-btn {
+    padding: 4px !important;
   }
 
   .twitch-sidebar {
@@ -1247,103 +1314,14 @@ body {
     height: 20px !important;
   }
 
-  /* FAB rialzato sopra la bottom bar */
   .fab-btn {
-    bottom: 76px !important;
-    right: 18px !important;
+    bottom: 78px !important;
+    right: 16px !important;
     width: 50px !important;
     height: 50px !important;
-    z-index: 9998 !important;
+    z-index: 10000 !important;
   }
 
-  /* Jump bar alfabetica: ultra-compatta a destra */
-  .alphabet-jump-rail {
-    right: 2px !important;
-    padding: 2px 1px !important;
-    background: rgba(13, 17, 23, 0.45) !important;
-    border: none !important;
-  }
-
-  .alphabet-jump-letter {
-    font-size: 0.54rem !important;
-    padding: 1px 2px !important;
-    opacity: 0.7;
-  }
-}
-
-/* ==========================================================================
-   KILL-SWITCH OVERFLOW ORIZZONTALE MOBILE
-   ========================================================================== */
-
-html, body {
-  width: 100% !important;
-  max-width: 100% !important;
-  overflow-x: hidden !important;
-  position: relative !important;
-}
-
-.site-layout {
-  width: 100% !important;
-  max-width: 100% !important;
-  overflow-x: hidden !important;
-}
-
-.main-content-area {
-  width: 100% !important;
-  max-width: 100% !important;
-  padding: 12px 10px 90px 10px !important;
-  overflow-x: hidden !important;
-}
-
-/* Costringe le card a non superare mai la larghezza disponibile */
-.cards-flow,
-#contentList {
-  width: 100% !important;
-  max-width: 100% !important;
-  grid-template-columns: 100% !important;
-  box-sizing: border-box !important;
-}
-
-.item-card {
-  width: 100% !important;
-  max-width: 100% !important;
-  box-sizing: border-box !important;
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  padding: 10px 8px !important;
-}
-
-/* Evita che il titolo spinga la parte destra fuori dallo schermo */
-.card-left-section {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
-}
-
-.item-main-details {
-  min-width: 0 !important;
-  overflow: hidden !important;
-}
-
-.item-name {
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  max-width: 100% !important;
-}
-
-/* Fissa la parte destra all'interno della card */
-.card-right-section {
-  flex-shrink: 0 !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  margin-left: 8px !important;
-}
-
-/* Nasconde temporaneamente la jump rail alfabetica su schermi piccoli per verificare il layout */
-@media (max-width: 768px) {
   .alphabet-jump-rail {
     display: none !important;
   }
