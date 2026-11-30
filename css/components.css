@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RESET & LAYOUT GENERALE A DUE COLONNE (SIDEBAR + MAIN)
+   RESET GLOBALE & ARCHITETTURA LAYOUT
    ========================================================================== */
 
 * {
@@ -25,7 +25,7 @@ body {
 }
 
 /* ==========================================================================
-   SIDEBAR DI NAVIGAZIONE (TWITCH-STYLE)
+   SIDEBAR DESKTOP (TWITCH STYLE)
    ========================================================================== */
 
 .twitch-sidebar {
@@ -176,7 +176,7 @@ body {
 }
 
 /* ==========================================================================
-   AREA CENTRALE DEI CONTENUTI
+   MAIN CONTENT AREA & TOP APP BAR
    ========================================================================== */
 
 .main-content-area {
@@ -186,10 +186,6 @@ body {
   display: flex;
   flex-direction: column;
 }
-
-/* ==========================================================================
-   TOP APP BAR (RICERCA + CATEGORIA + MENU AZIONI)
-   ========================================================================== */
 
 .top-app-bar {
   display: flex;
@@ -332,7 +328,7 @@ body {
 }
 
 /* ==========================================================================
-   RIGA FILTRI VELOCI
+   RIGA FILTRI STATO / TEMPORALI
    ========================================================================== */
 
 .time-filter-row {
@@ -679,7 +675,7 @@ body {
 }
 
 /* ==========================================================================
-   DIVISORI SEZIONI E JUMP BAR
+   DIVISORI SEZIONI E JUMP BAR ALFABETICA
    ========================================================================== */
 
 .section-group-divider {
@@ -1089,76 +1085,181 @@ body {
 }
 
 /* ==========================================================================
-   MEDIA QUERY PER DISPOSITIVI MOBILI
+   OTTIMIZZAZIONE MOBILE & SMARTPHONE
    ========================================================================== */
 
 @media (max-width: 768px) {
   .site-layout {
     flex-direction: column !important;
+    width: 100% !important;
+    min-height: 100vh !important;
+    overflow-x: hidden !important;
+  }
+
+  .main-content-area {
+    padding: 12px 12px 90px 12px !important;
+    width: 100% !important;
+  }
+
+  .top-app-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+
+  .search-input-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 40px !important;
+  }
+
+  .top-bar-actions {
+    width: 100% !important;
+    display: flex !important;
+    gap: 8px !important;
+  }
+
+  .filter-dropdown-pill {
+    flex: 1 !important;
+  }
+
+  .filter-dropdown-pill select {
+    width: 100% !important;
+    height: 38px !important;
+  }
+
+  .action-pill-btn.icon-only {
+    height: 38px !important;
+    width: 38px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .more-dropdown-menu {
+    right: 0 !important;
+    left: auto !important;
+    min-width: 210px !important;
+  }
+
+  .time-filter-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px !important;
+    margin-bottom: 12px !important;
+    scrollbar-width: none;
+  }
+
+  .time-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .time-chip {
+    flex-shrink: 0 !important;
+    height: 28px !important;
+    padding: 0 12px !important;
+    font-size: 0.74rem !important;
+  }
+
+  .cards-flow,
+  #contentList {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .item-card {
+    padding: 10px 12px !important;
+  }
+
+  .item-name {
+    font-size: 0.92rem !important;
+    max-width: calc(100vw - 165px) !important;
+  }
+
+  .item-num {
+    font-size: 0.82rem !important;
+    padding: 2px 6px !important;
+  }
+
+  .quick-plus-btn {
+    padding: 3px 6px !important;
+    font-size: 0.74rem !important;
   }
 
   .twitch-sidebar {
-    width: 100%;
-    height: auto;
-    position: fixed;
-    bottom: 0;
-    top: auto;
-    border-right: none;
-    border-top: 1px solid #30363d;
-    flex-direction: row;
-    padding: 6px 12px env(safe-area-inset-bottom, 8px);
-    z-index: 999;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    height: 60px !important;
+    background-color: #161b22 !important;
+    border-right: none !important;
+    border-top: 1px solid #30363d !important;
+    display: flex !important;
+    flex-direction: row !important;
+    padding: 0 4px !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    z-index: 9999 !important;
   }
 
   .sidebar-header,
   .sidebar-section-title,
   .sidebar-footer {
-    display: none;
+    display: none !important;
   }
 
   .sidebar-nav {
-    flex-direction: row;
-    justify-content: space-around;
-    padding: 0;
-    width: 100%;
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-around !important;
+    align-items: center !important;
+    width: 100% !important;
+    padding: 0 !important;
   }
 
   .nav-item-btn {
-    flex-direction: column;
-    gap: 3px;
-    padding: 6px 4px;
-    font-size: 0.68rem;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column !important;
+    gap: 2px !important;
+    padding: 6px 0 !important;
+    font-size: 0.65rem !important;
+    border-radius: 6px !important;
+    text-align: center !important;
+    justify-content: center !important;
   }
 
-  .main-content-area {
-    padding: 14px 14px 84px 14px;
+  .nav-item-btn .nav-icon svg {
+    width: 18px !important;
+    height: 18px !important;
   }
 
-  .top-app-bar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 8px;
+  .center-scan-btn .nav-icon-center {
+    padding: 5px !important;
+    border-radius: 7px !important;
   }
 
-  .search-input-box {
-    max-width: 100%;
-    order: 1;
-    flex: 1 1 100%;
+  .center-scan-btn .nav-icon-center svg {
+    width: 20px !important;
+    height: 20px !important;
   }
 
-  .top-bar-actions {
-    width: 100%;
-    order: 2;
-    justify-content: space-between;
+  .fab-btn {
+    bottom: 74px !important;
+    right: 16px !important;
+    width: 48px !important;
+    height: 48px !important;
   }
 
-  .filter-dropdown-pill {
-    flex: 1;
+  .alphabet-jump-rail {
+    right: 2px !important;
+    padding: 4px 1px !important;
+    background: rgba(13, 17, 23, 0.9) !important;
   }
 
-  .filter-dropdown-pill select {
-    width: 100%;
+  .alphabet-jump-letter {
+    font-size: 0.58rem !important;
+    padding: 1px 2px !important;
   }
 }
