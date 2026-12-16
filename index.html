@@ -120,6 +120,17 @@
         </button>
       </nav>
 
+      <!-- SELETTORE CATEGORIE NELLA SIDEBAR -->
+      <div class="sidebar-category-block" id="sidebarCategoryBlock">
+        <div class="sidebar-section-title">CATEGORIA</div>
+        <div class="sidebar-category-select-wrap">
+          <svg class="sidebar-cat-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
+          </svg>
+          <select id="categoryFilter" aria-label="Filtra per categoria"></select>
+        </div>
+      </div>
+
       <div class="sidebar-footer">
         <button class="nav-item-btn" id="openStatsBtn" type="button" title="Statistiche">
           <div class="nav-icon">
@@ -154,8 +165,8 @@
         </div>
 
         <div class="top-bar-actions">
-          <div class="filter-dropdown-pill">
-            <select id="categoryFilter" aria-label="Filtra per categoria"></select>
+          <div class="filter-dropdown-pill mobile-cat-pill">
+            <select id="mobileCategoryFilter" aria-label="Filtra per categoria (Mobile)"></select>
           </div>
 
           <div class="more-menu-wrapper">
@@ -509,12 +520,16 @@
         <button type="button" class="close-btn" id="closeShelfModalBtn" aria-label="Chiudi scaffale">&times;</button>
       </div>
 
-      <p class="shelf-hint-text">Tocca un volume per vederne i dettagli o una sagoma tratteggiata per aggiungere il volume mancante ad Acquisti.</p>
+      <p class="shelf-hint-text">Seleziona un volume sullo scaffale per gestirlo (aggiungere ai Posseduti, agli Acquisti o eliminarlo).</p>
 
       <div class="shelf-viewport">
-        <div class="manga-shelf-3d" id="shelfSpineContainer"></div>
-        <div class="shelf-wood-base"></div>
+        <div class="shelf-case-frame">
+          <div class="manga-shelf-3d" id="shelfSpineContainer"></div>
+          <div class="shelf-wood-base"></div>
+        </div>
       </div>
+
+      <div class="shelf-volume-inspector" id="shelfVolumeInspector" style="display: none;"></div>
     </div>
   </div>
 
