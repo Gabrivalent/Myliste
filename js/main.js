@@ -89,6 +89,7 @@ window.addEventListener('online', async () => {
 
 const contentList = document.getElementById('contentList');
 const categoryFilter = document.getElementById('categoryFilter');
+const mobileCategoryFilter = document.getElementById('mobileCategoryFilter');
 const setTabs = document.getElementById('setTabs');
 const timeFilterRow = document.getElementById('timeFilterRow');
 const toggleSortBtn = document.getElementById('toggleSortBtn');
@@ -140,29 +141,46 @@ if (toggleSidebarBtn && twitchSidebar) {
   });
 }
 
-export function updateCategoryDropdown() {
-  const previous = state.activeCategory;
-  categoryFilter.innerHTML = '<option value="Tutte">Tutte le Categorie</option>';
+function populateSelectOptions(selectEl, previous) {
+  if (!selectEl) return;
+  selectEl.innerHTML = '<option value="Tutte">Tutte le Categorie</option>';
 
   appData.categories.forEach(cat => {
     const opt = document.createElement('option');
     opt.value = cat;
     opt.textContent = cat;
     if (cat === previous) opt.selected = true;
-    categoryFilter.appendChild(opt);
+    selectEl.appendChild(opt);
   });
+}
+
+export function updateCategoryDropdown() {
+  const previous = state.activeCategory;
+  populateSelectOptions(categoryFilter, previous);
+  populateSelectOptions(mobileCategoryFilter, previous);
 
   if (!appData.categories.includes(state.activeCategory) && state.activeCategory !== 'Tutte') {
     state.activeCategory = 'Generale';
-    categoryFilter.value = 'Generale';
+    if (categoryFilter) categoryFilter.value = 'Generale';
+    if (mobileCategoryFilter) mobileCategoryFilter.value = 'Generale';
   }
 }
 
-categoryFilter.addEventListener('change', (e) => {
-  state.activeCategory = e.target.value;
+function handleCategorySelectChange(newVal) {
+  state.activeCategory = newVal;
   localStorage.setItem('pref_category', state.activeCategory);
+  if (categoryFilter && categoryFilter.value !== newVal) categoryFilter.value = newVal;
+  if (mobileCategoryFilter && mobileCategoryFilter.value !== newVal) mobileCategoryFilter.value = newVal;
   renderList();
-});
+}
+
+if (categoryFilter) {
+  categoryFilter.addEventListener('change', (e) => handleCategorySelectChange(e.target.value));
+}
+
+if (mobileCategoryFilter) {
+  mobileCategoryFilter.addEventListener('change', (e) => handleCategorySelectChange(e.target.value));
+}
 
 toggleSortBtn.addEventListener('click', () => {
   let mode = getCurrentSortMode();
