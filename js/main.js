@@ -512,20 +512,6 @@ function renderPurchasesLayout(items) {
   updateAlphabetRail(groupsList);
 }
 
-function formatVolumeSequence(numbersArray) {
-  if (numbersArray.length === 0) return 'Volume Singolo';
-  const nums = [...numbersArray].sort((a, b) => a - b);
-
-  if (nums.length === 1) return `#${nums[0]}`;
-
-  const isContinuous = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1);
-  if (isContinuous) {
-    return `#${nums[0]} - #${nums[nums.length - 1]}`;
-  }
-
-  return nums.map(n => `#${n}`).join(', ');
-}
-
 function renderPossedutiAggregatedLayout(items) {
   purchasedSection.style.display = 'none';
   const filtered = items.filter(matchesActiveFilter);
@@ -578,13 +564,6 @@ function renderPossedutiAggregatedLayout(items) {
 
     const highestVolItem = regularVols.length > 0 ? regularVols[regularVols.length - 1] : vols[0];
     const missingGaps = calculateMissingGaps(regularVols);
-
-    const validNumbers = [...new Set(
-      regularVols
-        .map(v => parseInt(cleanVolumeNumber(v.number), 10))
-        .filter(n => !isNaN(n) && n > 0)
-    )].sort((a, b) => a - b);
-
     const maxNumClean = cleanVolumeNumber(highestVolItem.number);
 
     aggregatedSeriesList.push({
@@ -595,9 +574,7 @@ function renderPossedutiAggregatedLayout(items) {
       regularVolumes: regularVols,
       regularCount: regularVols.length,
       variantCount: variantVols.length,
-      missingGaps: missingGaps,
-      ownedNumbers: validNumbers,
-      formattedSequence: formatVolumeSequence(validNumbers)
+      hasMissingGaps: missingGaps.length > 0
     });
   });
 
@@ -633,12 +610,11 @@ function createPossedutiAggregatedCard(series) {
   const catName = escapeHtml(item.category || 'Generale');
   const catColor = getCategoryColor(item.category || 'Generale');
 
-  const hasGaps = series.missingGaps.length > 0;
-  const statusClass = hasGaps ? 'status-orange' : 'status-green';
+  const statusClass = series.hasMissingGaps ? 'status-orange' : 'status-green';
   card.className = `item-card ${statusClass}`;
 
-  const gapBadgeHtml = hasGaps 
-    ? `<span class="gap-badge" title="Mancano volumi nella sequenza">⚠️ Mancano ${series.missingGaps.length}</span>` 
+  const gapBadgeHtml = series.hasMissingGaps
+    ? `<span class="gap-badge" title="Ci sono volumi mancanti nella sequenza">⚠️ Mancano</span>`
     : '';
 
   const variantBadgeHtml = series.variantCount > 0 
@@ -653,12 +629,10 @@ function createPossedutiAggregatedCard(series) {
     : '';
 
   let volumeSubtitle = '';
-  if (!series.maxNumber || series.formattedSequence === 'Volume Singolo') {
+  if (!series.maxNumber) {
     volumeSubtitle = `<span style="color: var(--text-dim); font-size: 0.78rem;">Volume Singolo</span>`;
-  } else if (series.regularCount === 1) {
-    volumeSubtitle = `<span style="color: var(--text-dim); font-size: 0.78rem;">1 volume posseduto</span>`;
   } else {
-    volumeSubtitle = `<span>Volumi: <strong style="color: var(--text-primary); font-size: 0.8rem;">${escapeHtml(series.formattedSequence)}</strong> (${series.regularCount} vol.)</span>`;
+    volumeSubtitle = `<span>Ultimo posseduto: <strong style="color: var(--text-primary); font-size: 0.8rem;">#${escapeHtml(series.maxNumber)}</strong></span>`;
   }
 
   const displayNumHtml = series.maxNumber ? `<span class="item-num">#${escapeHtml(series.maxNumber)}</span>` : '';
