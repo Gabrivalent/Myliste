@@ -1,16 +1,29 @@
-// js/ui.js
-import { escapeHtml } from './scanner.js';
-
 export const CATEGORY_COLORS = ['#38bdf8', '#c084fc', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb923c'];
 
 export function getCategoryColor(catName) {
   if (!catName) return '#38bdf8';
+  const normalized = catName.trim().toLowerCase();
+  if (normalized.includes('manga')) return '#38bdf8';
+  if (normalized.includes('comic') || normalized.includes('fumett')) return '#f472b6';
+  if (normalized.includes('videogioc') || normalized.includes('game')) return '#c084fc';
+  if (normalized.includes('film')) return '#f59e0b';
+  if (normalized.includes('serie')) return '#fb923c';
+  if (normalized.includes('libr')) return '#34d399';
   let hash = 0;
   for (let i = 0; i < catName.length; i++) {
     hash = catName.charCodeAt(i) + ((hash << 5) - hash);
   }
   const index = Math.abs(hash) % CATEGORY_COLORS.length;
   return CATEGORY_COLORS[index];
+}
+
+export function getScoreColor(rating) {
+  if (rating === null || rating === undefined || isNaN(Number(rating))) {
+    return '#475569';
+  }
+  const clamped = Math.max(0, Math.min(100, Number(rating)));
+  const hue = Math.round((clamped / 100) * 145);
+  return `hsl(${hue}, 82%, 52%)`;
 }
 
 export function getTodayString() {
@@ -24,7 +37,7 @@ export function getTodayString() {
 export function formatDisplayDate(dateStr) {
   if (!dateStr) return '';
   const [y, m, d] = dateStr.split('-');
-  const date = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+  const date = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
   return date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 }
 
@@ -56,20 +69,19 @@ export function getDateStatus(dateStr) {
 
 export function getMonthYearTitle(dateStr) {
   const [y, m] = dateStr.split('-');
-  const date = new Date(parseInt(y), parseInt(m) - 1, 1);
+  const date = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
   const monthName = date.toLocaleDateString('it-IT', { month: 'long' });
   return monthName.charAt(0).toUpperCase() + monthName.slice(1);
 }
 
 export function getScoreBadgeClass(rating) {
-  if (rating >= 95) return 'score-top';
-  if (rating >= 85) return 'score-high';
-  if (rating >= 75) return 'score-good';
-  if (rating >= 60) return 'score-mid';
+  if (rating >= 90) return 'score-top';
+  if (rating >= 80) return 'score-high';
+  if (rating >= 70) return 'score-good';
+  if (rating >= 50) return 'score-mid';
   return 'score-low';
 }
 
-// Calcolo pulito del numero: se vuoto, N, o non numerico valido, restituisce null
 export function cleanVolumeNumber(rawNum) {
   if (!rawNum) return '';
   const trimmed = String(rawNum).trim();
@@ -79,13 +91,57 @@ export function cleanVolumeNumber(rawNum) {
   return trimmed;
 }
 
-// Formatta il titolo per la visualizzazione: se è volume unico, omette #1 o #N
 export function formatDisplayTitle(item) {
   const num = cleanVolumeNumber(item.number);
   if (!num) {
     return item.title;
   }
   return `${item.title} #${num}`;
+}
+
+export function getCoverFallbackText(item) {
+  const cleanNum = cleanVolumeNumber(item.number);
+  if (cleanNum && cleanNum.length <= 3) return cleanNum;
+  const title = (item.title || '?').trim();
+  return title.charAt(0).toUpperCase();
+}
+
+export function renderRatingRingHtml(rating, unplayed) {
+  const size = 50;
+  const stroke = 4;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  if (unplayed || rating === null || rating === undefined || isNaN(Number(rating))) {
+    return `
+      <div class="rating-ring unrated" title="Da iniziare / Non valutato">
+        <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+          <circle class="ring-track" cx="${size / 2}" cy="${size / 2}" r="${radius}" stroke-width="${stroke}" />
+        </svg>
+        <div class="rating-ring-text">—</div>
+      </div>
+    `;
+  }
+
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(rating))));
+  const offset = circumference - (clamped / 100) * circumference;
+  const color = getScoreColor(clamped);
+
+  return `
+    <div class="rating-ring" title="Voto: ${clamped}/100">
+      <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+        <circle class="ring-track" cx="${size / 2}" cy="${size / 2}" r="${radius}" stroke-width="${stroke}" />
+        <circle class="ring-progress" cx="${size / 2}" cy="${size / 2}" r="${radius}" stroke-width="${stroke}"
+          stroke="${color}"
+          stroke-dasharray="${circumference}"
+          stroke-dashoffset="${offset}" />
+      </svg>
+      <div class="rating-ring-text" style="color:${color};">
+        <span class="ring-num">${clamped}</span>
+        <span class="ring-sub">/100</span>
+      </div>
+    </div>
+  `;
 }
 
 export function calculateMissingGaps(volumesArray) {
