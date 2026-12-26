@@ -1,18 +1,13 @@
-const CACHE_NAME = 'kolekt-cache-v4';
+const CACHE_NAME = 'kolekt-cache-v5';
 
-// Elenco puntuale degli asset dell'architettura modulare
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  
-  // Fogli di stile CSS
   './css/base.css',
   './css/components.css',
   './css/modals.css',
   './css/responsive.css',
-
-  // Moduli JS
   './js/state.js',
   './js/shelf.js',
   './js/modals.js',
@@ -22,7 +17,6 @@ const ASSETS_TO_CACHE = [
   './js/main.js'
 ];
 
-// Installazione Service Worker e caching asset locali
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -31,7 +25,6 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Pulizia vecchie cache precedenti
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -46,9 +39,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Strategia Network First con fallback su Cache
 self.addEventListener('fetch', (event) => {
-  // Ignora chiamate non GET o verso domini esterni (Supabase, Worker Cloudflare, CDN)
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.location.origin)) {
     return;
   }
