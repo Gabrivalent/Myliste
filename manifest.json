@@ -1,6 +1,6 @@
 {
-  "name": "Collezione Manga e Fumetti",
-  "short_name": "Collezione",
+  "name": "Myliste",
+  "short_name": "Myliste",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0d0e12",
