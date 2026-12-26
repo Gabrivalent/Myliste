@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>La Mia Collezione</title>
-  
+  <title>Myliste</title>
+
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0d0e12">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Collezione">
+  <meta name="apple-mobile-web-app-title" content="Myliste">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/modals.css">
@@ -24,7 +24,6 @@
 </head>
 <body>
 
-  <!-- SCHERMATA LOGIN -->
   <div class="auth-overlay" id="authOverlay">
     <div class="auth-card">
       <div class="auth-header">
@@ -53,21 +52,29 @@
     </div>
   </div>
 
-  <!-- LAYOUT PRINCIPALE -->
   <div class="site-layout" id="appContent" style="display: none;">
-    
-    <!-- BARRA DI NAVIGAZIONE -->
+
     <aside class="twitch-sidebar" id="twitchSidebar">
       <div class="sidebar-header">
         <div class="nav-brand">
           <span class="brand-dot" id="cloudStatusDot" title="Stato sincronizzazione Cloud"></span>
-          <span class="brand-title">Collezione</span>
+          <span class="brand-title">Myliste</span>
         </div>
         <button class="collapse-toggle-btn" id="toggleSidebarBtn" title="Comprimi/Espandi barra" type="button">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
             <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
           </svg>
         </button>
+      </div>
+
+      <div class="sidebar-category-block" id="sidebarCategoryBlock">
+        <div class="sidebar-section-title">CATEGORIE</div>
+        <div class="sidebar-category-select-wrap">
+          <svg class="sidebar-cat-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
+          </svg>
+          <select id="categoryFilter" aria-label="Filtra per categoria"></select>
+        </div>
       </div>
 
       <div class="sidebar-section-title">SEZIONI</div>
@@ -91,7 +98,6 @@
           <span class="nav-label">Posseduti</span>
         </button>
 
-        <!-- PULSANTE SCANNER CENTRALE MOBILE -->
         <button class="nav-item-btn center-scan-btn" id="mobileCenterScanBtn" type="button" title="Scanner Barcode">
           <div class="nav-icon-center">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
@@ -99,15 +105,6 @@
             </svg>
           </div>
           <span class="nav-label">Scan</span>
-        </button>
-
-        <button class="nav-item-btn" data-set="Voti" type="button" role="tab" aria-selected="false" title="Voti">
-          <div class="nav-icon">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-              <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-            </svg>
-          </div>
-          <span class="nav-label">Voti</span>
         </button>
 
         <button class="nav-item-btn" data-set="Liste" type="button" role="tab" aria-selected="false" title="Liste">
@@ -119,17 +116,6 @@
           <span class="nav-label">Liste</span>
         </button>
       </nav>
-
-      <!-- SELETTORE CATEGORIE NELLA SIDEBAR -->
-      <div class="sidebar-category-block" id="sidebarCategoryBlock">
-        <div class="sidebar-section-title">CATEGORIA</div>
-        <div class="sidebar-category-select-wrap">
-          <svg class="sidebar-cat-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
-          </svg>
-          <select id="categoryFilter" aria-label="Filtra per categoria"></select>
-        </div>
-      </div>
 
       <div class="sidebar-footer">
         <button class="nav-item-btn" id="openStatsBtn" type="button" title="Statistiche">
@@ -152,9 +138,7 @@
       </div>
     </aside>
 
-    <!-- AREA CENTRALE -->
     <main class="main-content-area">
-      <!-- TOP APP BAR -->
       <div class="top-app-bar">
         <div class="search-input-box">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
@@ -193,13 +177,10 @@
         </div>
       </div>
 
-      <!-- FILTRI VELOCI -->
       <div class="time-filter-row" id="timeFilterRow" role="group" aria-label="Filtri veloci"></div>
-      
-      <!-- FLUSSO CARD -->
+
       <div class="cards-flow" id="contentList" aria-live="polite"></div>
 
-      <!-- SEZIONE GIÀ ACQUISTATI -->
       <section class="purchased-section" id="purchasedSection" style="display: none;">
         <button class="accordion-header" id="togglePurchasedBtn" type="button" aria-expanded="false" aria-controls="purchasedList">
           <div class="accordion-title">
@@ -217,20 +198,36 @@
     </main>
   </div>
 
-  <!-- ACTION SHEET RAPIDA 1-TAP -->
   <div class="modal-backdrop" id="quickActionModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="quickSheetTitle">
-    <div class="modal-card quick-action-sheet">
+    <div class="modal-card quick-action-sheet bento-quick-sheet">
+      <div class="quick-sheet-top-bar" id="quickSheetTopBar"></div>
       <div class="quick-sheet-header">
+        <div class="quick-sheet-cover-wrap" id="quickSheetCoverWrap"></div>
         <div class="quick-sheet-title-wrap">
-          <span class="item-tag-inline" id="quickSheetCategoryTag">Manga</span>
           <h3 class="quick-sheet-title" id="quickSheetTitle">Titolo Opera</h3>
+          <span class="quick-sheet-subtitle" id="quickSheetSubtitle"></span>
         </div>
+        <div class="quick-sheet-ring-wrap" id="quickSheetRingWrap"></div>
         <button type="button" class="close-btn" id="closeQuickSheetBtn" aria-label="Chiudi scheda">&times;</button>
+      </div>
+
+      <div class="quick-status-pills" id="quickStatusPills">
+        <button type="button" class="quick-status-pill" data-status="Completato">Completato</button>
+        <button type="button" class="quick-status-pill" data-status="In corso">In corso</button>
+        <button type="button" class="quick-status-pill" data-status="Da iniziare">Da iniziare</button>
+      </div>
+
+      <div class="quick-rating-editor">
+        <div class="quick-rating-label-row">
+          <label for="quickRatingSlider">Voto (0 - 100)</label>
+          <input type="number" id="quickRatingNumber" min="0" max="100" placeholder="—" class="quick-rating-num-input">
+        </div>
+        <input type="range" id="quickRatingSlider" min="0" max="100" value="0" class="quick-rating-slider">
       </div>
 
       <div class="quick-steppers-grid">
         <div class="quick-step-box">
-          <span class="quick-step-label">Ultimo Vol. #</span>
+          <span class="quick-step-label">Numero / Vol.</span>
           <div class="quick-step-controls">
             <button type="button" class="quick-btn-round" id="quickVolMinusBtn">-</button>
             <span class="quick-step-value" id="quickVolValue">#1</span>
@@ -239,7 +236,7 @@
         </div>
 
         <div class="quick-step-box">
-          <span class="quick-step-label">Capitolo Letto</span>
+          <span class="quick-step-label">Capitolo / Progresso</span>
           <div class="quick-step-controls">
             <button type="button" class="quick-btn-round" id="quickChapMinusBtn">-</button>
             <span class="quick-step-value" id="quickChapValue">0</span>
@@ -248,21 +245,24 @@
         </div>
       </div>
 
+      <div class="input-group" style="margin-bottom: 0.75rem;">
+        <label for="quickPrivateCommentInput">Nota personale</label>
+        <textarea id="quickPrivateCommentInput" rows="2" placeholder="Aggiungi un commento personale..."></textarea>
+      </div>
+
       <div class="quick-sheet-actions">
         <div class="quick-action-btn-row">
-          <button type="button" class="quick-action-btn" id="quickToggleReadBtn">
-            <span>📖</span>
-            <span id="quickReadBtnText">Segna come Letto</span>
+          <button type="button" class="quick-action-btn" id="quickEditCoverBtn">
+            <span>Cambia Copertina</span>
           </button>
           <button type="button" class="quick-action-btn" id="quickOpenShelfBtn">
-            <span>📚</span>
             <span>Scaffale 3D</span>
           </button>
         </div>
 
         <div class="quick-action-btn-row">
           <button type="button" class="quick-action-btn" id="quickOpenFullEditBtn">
-            <span>✏️ Modifica Completa</span>
+            <span>Modifica Completa</span>
           </button>
           <button type="button" class="quick-action-btn" id="quickDeleteBtn" style="color: var(--danger-color);">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;">
@@ -277,7 +277,6 @@
     </div>
   </div>
 
-  <!-- MODALE SCANNER RAPIDO CONTINUO -->
   <div class="modal-backdrop" id="checkerModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="checkerModalTitle">
     <div class="modal-card checker-modal-card">
       <div class="modal-header">
@@ -328,7 +327,7 @@
               <label class="checkbox-row">
                 <input type="checkbox" id="scannerCustomVariant">
                 <span class="custom-chk"></span>
-                <span style="font-size: 0.8rem; font-weight: 700;">★ Variant</span>
+                <span style="font-size: 0.8rem; font-weight: 700;">Edizione Variant</span>
               </label>
             </div>
           </div>
@@ -344,7 +343,6 @@
     </div>
   </div>
 
-  <!-- MODALE FORM SINGOLO -->
   <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-card">
       <div class="modal-header">
@@ -365,7 +363,7 @@
               Scansiona ISBN
             </button>
           </div>
-          <input type="text" id="itemTitle" list="existingTitlesList" placeholder="es. Berserk, Batman, Inception..." required autocomplete="off">
+          <input type="text" id="itemTitle" list="existingTitlesList" placeholder="es. Berserk, Cyberpunk 2077, Dune..." required autocomplete="off">
           <datalist id="existingTitlesList"></datalist>
         </div>
 
@@ -380,11 +378,10 @@
 
         <div class="form-row">
           <div class="input-group flex-1">
-            <label for="targetSet">Insieme</label>
+            <label for="targetSet">Sezione</label>
             <select id="targetSet">
               <option value="Acquisti">Acquisti</option>
               <option value="Posseduti">Posseduti</option>
-              <option value="Voti">Voti</option>
               <option value="Liste">Liste</option>
             </select>
           </div>
@@ -401,16 +398,21 @@
             <input type="date" id="itemDate">
           </div>
           <div class="input-group flex-1" id="numberGroupWrapper">
-            <label for="itemNumber" id="itemNumberLabel">Numero / Vol.</label>
-            <input type="text" id="itemNumber" placeholder="Es. 1 (o N se unico)">
+            <label for="itemNumber" id="itemNumberLabel">Numero / Piattaforma</label>
+            <input type="text" id="itemNumber" placeholder="Es. 15, PC, 4K...">
           </div>
+        </div>
+
+        <div class="input-group" id="coverUrlGroupWrapper">
+          <label for="itemCoverUrl">URL Copertina (opzionale)</label>
+          <input type="text" id="itemCoverUrl" placeholder="https://... (auto da ISBN se vuoto)">
         </div>
 
         <div class="input-group" id="variantGroupWrapper">
           <label class="checkbox-row">
             <input type="checkbox" id="itemVariantCheckbox">
             <span class="custom-chk"></span>
-            <span style="font-size: 0.85rem; font-weight: 600;">★ Edizione Variant / Cover Alternativa</span>
+            <span style="font-size: 0.85rem; font-weight: 600;">Edizione Variant / Cover Alternativa</span>
           </label>
         </div>
 
@@ -424,11 +426,11 @@
           <label class="checkbox-row" style="margin-top: 0.4rem;">
             <input type="checkbox" id="itemReadCheckbox">
             <span class="custom-chk"></span>
-            <span style="font-size: 0.85rem; font-weight: 600; color: var(--accent-cyan);">Volume / Opera già letta o vista</span>
+            <span style="font-size: 0.85rem; font-weight: 600; color: var(--accent-cyan);">Completato / Letto / Giocato / Visto</span>
           </label>
         </div>
 
-        <div class="rating-form-group" id="ratingInputGroup" style="display: none;">
+        <div class="rating-form-group" id="ratingInputGroup">
           <div class="form-row">
             <div class="input-group flex-1">
               <label for="itemScoreInput">Voto (0 - 100)</label>
@@ -438,10 +440,15 @@
               <label class="checkbox-row" style="margin-bottom: 0.2rem;">
                 <input type="checkbox" id="itemUnplayedCheckbox">
                 <span class="custom-chk"></span>
-                <span style="font-size: 0.8rem; font-weight: 600;">Non ancora iniziato / visto</span>
+                <span style="font-size: 0.8rem; font-weight: 600;">Da iniziare</span>
               </label>
             </div>
           </div>
+        </div>
+
+        <div class="input-group" id="privateCommentGroupWrapper">
+          <label for="itemPrivateComment">Nota personale</label>
+          <textarea id="itemPrivateComment" rows="2" placeholder="Pensieri, edizione, dettagli..."></textarea>
         </div>
 
         <div class="modal-actions" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem;">
@@ -462,7 +469,6 @@
     </div>
   </div>
 
-  <!-- MODALE BLOCCO VOLUMI -->
   <div class="modal-backdrop" id="batchModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="batchModalTitle">
     <div class="modal-card">
       <div class="modal-header">
@@ -509,7 +515,6 @@
     </div>
   </div>
 
-  <!-- MODALE SCAFFALE 3D -->
   <div class="modal-backdrop" id="shelfModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="shelfSeriesTitle">
     <div class="modal-card shelf-modal-card">
       <div class="modal-header">
@@ -533,7 +538,6 @@
     </div>
   </div>
 
-  <!-- MODALE STORICO -->
   <div class="modal-backdrop" id="fullHistoryModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="fullHistoryTitle">
     <div class="modal-card" style="max-width: 520px;">
       <div class="modal-header">
@@ -544,7 +548,6 @@
     </div>
   </div>
 
-  <!-- MODALE STATISTICHE -->
   <div class="modal-backdrop" id="statsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
     <div class="modal-card stats-modal-card">
       <div class="modal-header">
@@ -559,7 +562,7 @@
         </div>
         <div class="stat-box">
           <span class="stat-big-num text-cyan" id="statTotalOwned">0</span>
-          <span class="stat-box-desc">Volumi Posseduti</span>
+          <span class="stat-box-desc">Elementi Posseduti</span>
         </div>
         <div class="stat-box">
           <span class="stat-big-num text-orange" id="statAverageRating">-</span>
@@ -572,13 +575,12 @@
       </div>
 
       <div class="stats-category-section">
-        <h3 class="stats-sub-title">Dettaglio per Sotto-Categoria</h3>
+        <h3 class="stats-sub-title">Dettaglio per Categoria</h3>
         <div class="stats-cat-list" id="statsCatList"></div>
       </div>
     </div>
   </div>
 
-  <!-- MODALE IMPOSTAZIONI -->
   <div class="modal-backdrop" id="settingsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-card">
       <div class="modal-header">
@@ -609,7 +611,7 @@
             </div>
             <span class="menu-arrow" aria-hidden="true">›</span>
           </button>
-          
+
           <div class="settings-menu-item-toggle">
             <div class="menu-item-left">
               <div class="menu-icon-box green">
@@ -619,7 +621,7 @@
               </div>
               <div class="menu-item-text">
                 <span class="menu-item-title">Notifiche Uscite Odierne</span>
-                <span class="menu-item-desc">Ricevi un avviso di sistema quando un volume è in uscita oggi</span>
+                <span class="menu-item-desc">Ricevi un avviso di sistema quando un elemento è in uscita oggi</span>
               </div>
             </div>
             <label class="switch-control" aria-label="Attiva o disattiva notifiche native">
@@ -690,7 +692,6 @@
         </div>
       </div>
 
-      <!-- VISTA ACCOUNT -->
       <div class="settings-view" id="settingsAccountView" style="display: none;">
         <p class="settings-desc">Sei autenticato con il tuo account Supabase. I dati sono sincronizzati in tempo reale.</p>
         <div class="account-info-box">
@@ -705,7 +706,6 @@
         </div>
       </div>
 
-      <!-- VISTA GESTIONE CATEGORIE -->
       <div class="settings-view" id="settingsCategoriesView" style="display: none;">
         <p class="settings-desc">Modifica o elimina le categorie esistenti. Rinomina una categoria per aggiornare tutti i volumi collegati.</p>
 
@@ -717,9 +717,8 @@
         <ul class="manage-cat-list" id="manageCatList"></ul>
       </div>
 
-      <!-- VISTA ESPORTA JSON -->
       <div class="settings-view" id="settingsExportView" style="display: none;">
-        <p class="settings-desc">Seleziona quali insiemi includere nel file JSON:</p>
+        <p class="settings-desc">Seleziona quali sezioni includere nel file JSON:</p>
 
         <div class="export-checkbox-group">
           <label class="checkbox-row">
@@ -731,13 +730,7 @@
           <label class="checkbox-row">
             <input type="checkbox" id="exportPosseduti" checked>
             <span class="custom-chk"></span>
-            <span>Posseduti (inclusi progressi e note)</span>
-          </label>
-
-          <label class="checkbox-row">
-            <input type="checkbox" id="exportVoti" checked>
-            <span class="custom-chk"></span>
-            <span>Voti (con valutazioni e stato)</span>
+            <span>Posseduti (inclusi voti, progressi e note)</span>
           </label>
 
           <label class="checkbox-row">
@@ -754,7 +747,6 @@
         </div>
       </div>
 
-      <!-- VISTA IMPORTA JSON -->
       <div class="settings-view" id="settingsImportView" style="display: none;">
         <p class="settings-desc">Carica un file JSON per ripristinare i dati nei rispettivi insiemi:</p>
         <input type="file" id="importJsonFileInput" accept=".json" style="display: none;">
@@ -763,7 +755,6 @@
         </button>
       </div>
 
-      <!-- VISTA RESET -->
       <div class="settings-view" id="settingsResetView" style="display: none;">
         <p class="settings-desc" style="color: var(--danger-color);">Attenzione: Questa operazione cancellerà permanentemente tutti gli elementi sia in locale che sul server cloud.</p>
 
@@ -776,13 +767,11 @@
     </div>
   </div>
 
-  <!-- TOAST NOTIFICA UNDO -->
   <div class="undo-toast" id="undoToast" role="status" aria-live="assertive">
     <span id="undoToastMsg">Elemento eliminato</span>
     <button type="button" id="undoBtn">Annulla</button>
   </div>
 
-  <!-- TASTO FLOTTANTE (+) -->
   <button class="fab-btn" id="openModalBtn" title="Aggiungi elemento (Tasto N)" aria-label="Aggiungi nuovo elemento" type="button" style="display: none;">
     <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
       <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
