@@ -1,4 +1,4 @@
-import { appData, saveData, pushHistoryAction, generateUniqueId, ensureItemInVoti } from './state.js';
+import { appData, saveData, pushHistoryAction, generateUniqueId } from './state.js';
 import { syncItemToSupabase, deleteItemFromSupabase } from './supabase.js';
 import { getCategoryColor, cleanVolumeNumber, calculateMissingGaps } from './ui.js';
 import { escapeHtml } from './scanner.js';
@@ -119,13 +119,13 @@ function renderShelfSpines() {
     variantVols.forEach(vItem => {
       const cleanNum = cleanVolumeNumber(vItem.number);
       const vSpine = document.createElement('div');
-      vSpine.className = `manga-spine foil-hologram ${selectedVolumeId === vItem.id ? 'selected-spine' : ''}`;
+      vSpine.className = `manga-spine ${selectedVolumeId === vItem.id ? 'selected-spine' : ''}`;
       vSpine.style.backgroundColor = '#1e2230';
 
       vSpine.innerHTML = `
         <span class="spine-vol-num" style="border-color: #fbbf24; color: #fbbf24;">#${escapeHtml(cleanNum || 'V')}</span>
         <span class="spine-title-vertical">${escapeHtml(currentShelfSeries)}</span>
-        <span class="spine-footer-tag" style="color:#fbbf24;">★ VAR</span>
+        <span class="spine-footer-tag" style="color:#fbbf24;">VAR</span>
       `;
 
       vSpine.addEventListener('click', () => {
@@ -138,7 +138,6 @@ function renderShelfSpines() {
     });
   }
 
-  // Pulsante rapido sul ripiano per aggiungere un volume qualsiasi ai Posseduti o agli Acquisti
   const addSlot = document.createElement('div');
   addSlot.className = 'manga-spine missing-ghost';
   addSlot.title = 'Aggiungi un volume di questa serie';
@@ -197,12 +196,11 @@ function renderVolumeInspector(item) {
 
   const cleanNum = cleanVolumeNumber(item.number);
   const volLabel = cleanNum ? `Vol. #${cleanNum}` : 'Volume Singolo';
-  const variantTag = item.isVariant ? ' · ★ Variant' : '';
 
   shelfVolumeInspector.innerHTML = `
     <div class="shelf-inspector-info">
       <div class="shelf-inspector-title">
-        <span>${escapeHtml(currentShelfSeries)} — ${escapeHtml(volLabel)}${variantTag}</span>
+        <span>${escapeHtml(currentShelfSeries)} — ${escapeHtml(volLabel)}</span>
         <span class="shelf-status-pill owned">Posseduto</span>
       </div>
       <span class="shelf-inspector-sub">Presente nella tua collezione${item.isRead ? ' · Letto' : ''}</span>
@@ -210,8 +208,8 @@ function renderVolumeInspector(item) {
     <div class="shelf-inspector-actions">
       <button type="button" class="shelf-act-btn add-owned" id="shelfDupOwnedBtn">+ Copia in Posseduti</button>
       <button type="button" class="shelf-act-btn add-acquisti" id="shelfAddAcquistiBtn">+ Aggiungi ad Acquisti</button>
-      <button type="button" class="shelf-act-btn edit-vol" id="shelfEditVolBtn">✏️ Modifica</button>
-      <button type="button" class="shelf-act-btn del-vol" id="shelfDeleteVolBtn">🗑️ Elimina</button>
+      <button type="button" class="shelf-act-btn edit-vol" id="shelfEditVolBtn">Modifica</button>
+      <button type="button" class="shelf-act-btn del-vol" id="shelfDeleteVolBtn">Elimina</button>
     </div>
   `;
 
@@ -256,8 +254,9 @@ async function createVolumeInSet(targetSet, volNumber, isVariant = false) {
     date: null,
     number: volNumber ? String(volNumber) : null,
     isbn: null,
+    coverUrl: '',
     rating: null,
-    unplayed: false,
+    unplayed: targetSet === 'Posseduti',
     purchased: targetSet === 'Posseduti',
     completed: false,
     isRead: false,
@@ -272,10 +271,6 @@ async function createVolumeInSet(targetSet, volNumber, isVariant = false) {
   pushHistoryAction({ type: 'INSERT', data: { ...newItem } });
   saveData();
   await syncItemToSupabase(newItem, saveData);
-
-  if (targetSet === 'Posseduti' && !isVariant) {
-    ensureItemInVoti(newItem.title, newItem.category);
-  }
 
   selectedVolumeId = null;
   shelfVolumeInspector.dataset.mode = '';
