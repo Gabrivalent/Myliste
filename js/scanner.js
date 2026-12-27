@@ -1,14 +1,10 @@
-// js/scanner.js
-
 export let html5QrCodeScanner = null;
 export let lastDetectedCheckItem = null;
 let isScanThrottled = false;
 let lastDecodedCode = null;
 
-// Endpoint Cloudflare Worker
 const WORKER_ENDPOINT = "https://weathered-salad-0133.valentegabriele00.workers.dev/";
 
-// Memorizzazione categoria persistente per le scansioni
 export function getLastScanCategory(fallback = 'Manga') {
   return localStorage.getItem('last_scan_category') || fallback;
 }
@@ -108,7 +104,7 @@ export async function searchIsbnData(rawIsbn) {
   const rememberedCategory = getLastScanCategory('Manga');
 
   if (!cleanIsbn) {
-    return { title: '', volume: '', category: rememberedCategory, isVariant: false, isbn: '', found: false };
+    return { title: '', volume: '', category: rememberedCategory, isVariant: false, isbn: '', coverUrl: '', found: false };
   }
 
   try {
@@ -119,12 +115,14 @@ export async function searchIsbnData(rawIsbn) {
       const data = await res.json();
       if (data.found && data.title) {
         const parsed = parseMangaMetadata(data.title, data.subtitle || '');
+        const coverUrl = data.cover_url || data.coverUrl || `https://covers.openlibrary.org/b/isbn/${cleanIsbn}-M.jpg?default=false`;
         return {
           title: parsed.title,
           volume: parsed.volume,
           category: rememberedCategory,
           isVariant: parsed.isVariant,
           isbn: cleanIsbn,
+          coverUrl,
           found: true
         };
       }
@@ -139,6 +137,7 @@ export async function searchIsbnData(rawIsbn) {
     category: rememberedCategory,
     isVariant: false,
     isbn: cleanIsbn,
+    coverUrl: `https://covers.openlibrary.org/b/isbn/${cleanIsbn}-M.jpg?default=false`,
     found: false
   };
 }
@@ -257,8 +256,6 @@ async function handleBarcodeScanned(cleanIsbn, appData, activeCategory, onFastAd
   if (descElem) descElem.textContent = `ISBN: ${cleanIsbn}`;
 
   const searchResult = await searchIsbnData(cleanIsbn);
-
-  // La categoria di default è l'ultima usata in precedenza
   const defaultCategory = getLastScanCategory(activeCategory !== 'Tutte' ? activeCategory : 'Manga');
 
   lastDetectedCheckItem = {
@@ -266,6 +263,7 @@ async function handleBarcodeScanned(cleanIsbn, appData, activeCategory, onFastAd
     title: searchResult.title || '',
     number: cleanVolumeNumber(searchResult.volume),
     category: defaultCategory,
+    coverUrl: searchResult.coverUrl || '',
     isVariant: searchResult.isVariant
   };
 
@@ -279,7 +277,6 @@ async function handleBarcodeScanned(cleanIsbn, appData, activeCategory, onFastAd
   if (customVol) customVol.value = lastDetectedCheckItem.number;
   if (customCat) {
     customCat.value = defaultCategory;
-    // Ascolta il cambio per memorizzarlo come default
     customCat.onchange = (e) => {
       setLastScanCategory(e.target.value);
       const isManga = /manga|comic|fumett/i.test(e.target.value);
@@ -315,7 +312,6 @@ async function handleBarcodeScanned(cleanIsbn, appData, activeCategory, onFastAd
     if (signalIcon) signalIcon.textContent = '❌';
     if (titleElem) titleElem.textContent = `GIÀ POSSEDUTO${ownedDisplayNum}`;
     if (descElem) descElem.textContent = `"${ownedMatch.title}" è già presente nella tua collezione.`;
-
     if (fastAddBtn) fastAddBtn.style.display = 'none';
     if (editDetailsBtn) editDetailsBtn.style.display = 'none';
     if (detailsPanel) detailsPanel.style.display = 'none';
@@ -344,8 +340,6 @@ async function handleBarcodeScanned(cleanIsbn, appData, activeCategory, onFastAd
   const targetSetSelect = document.getElementById('scannerTargetSetPreset');
   const targetSet = targetSetSelect ? targetSetSelect.value : 'Posseduti';
 
-  // In entrambi i casi (riconosciuto o non riconosciuto) mostriamo il pannello
-  // con la categoria sempre selezionabile e impostata sulla precedente
   if (detailsPanel) detailsPanel.style.display = 'flex';
   if (editDetailsBtn) editDetailsBtn.style.display = 'none';
 
