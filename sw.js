@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kolekt-cache-v5';
+const CACHE_NAME = 'kolekt-cache-v6';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -14,7 +14,13 @@ const ASSETS_TO_CACHE = [
   './js/supabase.js',
   './js/scanner.js',
   './js/ui.js',
-  './js/main.js'
+  './js/main.js',
+  './js/render/cards.js',
+  './js/render/list.js',
+  './js/modals/dialogs.js',
+  './js/modals/itemForm.js',
+  './js/modals/quickSheet.js',
+  './js/modals/settings.js'
 ];
 
 self.addEventListener('install', (event) => {
