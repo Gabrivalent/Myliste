@@ -27,6 +27,7 @@ appData.items.forEach(item => {
   if (typeof item.readingChapter === 'undefined') item.readingChapter = '';
   if (typeof item.privateComment === 'undefined') item.privateComment = '';
   if (typeof item.coverUrl === 'undefined') item.coverUrl = '';
+  if (typeof item.groupName === 'undefined') item.groupName = '';
   if (item.rating && item.rating <= 5) item.rating = item.rating * 20;
   if (!item.createdAt) item.createdAt = new Date().toISOString();
 });
