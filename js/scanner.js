@@ -86,16 +86,6 @@ export function parseMangaMetadata(mainTitle = '', subTitle = '') {
   };
 }
 
-function cleanTitleForCoverSearch(rawTitle) {
-  return String(rawTitle || '')
-    .replace(/\([^)]*\)/g, '')
-    .replace(/\[[^\]]*\]/g, '')
-    .replace(/\b(ediz\.?|edizione|deluxe|gold|ultimate|perfect|absolute|definitiva|variant|collector|new|kanzenban|bunko|omnibus)\b/gi, '')
-    .replace(/\s+/g, ' ')
-    .replace(/[:\-–.,]+\s*$/g, '')
-    .trim();
-}
-
 async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
@@ -109,89 +99,20 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   }
 }
 
-async function searchAniListMangaCover(searchTitle) {
-  const query = `
-    query ($search: String) {
-      Media(search: $search, type: MANGA) {
-        coverImage {
-          large
-          medium
-        }
-      }
-    }
-  `;
-
-  const res = await fetchWithTimeout(
-    'https://graphql.anilist.co',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        query,
-        variables: { search: searchTitle }
-      })
-    },
-    5000
-  );
-
-  if (res && res.ok) {
-    const json = await res.json();
-    return json?.data?.Media?.coverImage?.large || json?.data?.Media?.coverImage?.medium || '';
-  }
-  return '';
-}
-
 export async function searchCoverByTitle(title, category = '') {
   const rawTitle = String(title || '').trim();
   if (!rawTitle) return '';
 
-  const cleanTitle = cleanTitleForCoverSearch(rawTitle) || rawTitle;
-  const cat = String(category || '').toLowerCase();
-  const encoded = encodeURIComponent(cleanTitle);
-
+  const targetUrl = `${WORKER_ENDPOINT}?cover=${encodeURIComponent(rawTitle)}&category=${encodeURIComponent(category || '')}`;
   try {
-    if (/manga|comic|fumett/.test(cat)) {
-      const anilistCover = await searchAniListMangaCover(cleanTitle);
-      if (anilistCover) return anilistCover;
-
-      const olRes = await fetchWithTimeout(`https://openlibrary.org/search.json?title=${encoded}&limit=1`, {}, 4500);
-      if (olRes && olRes.ok) {
-        const json = await olRes.json();
-        const coverId = json?.docs?.[0]?.cover_i;
-        if (coverId) return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
-      }
-    } else if (/libr/.test(cat)) {
-      const res = await fetchWithTimeout(`https://openlibrary.org/search.json?title=${encoded}&limit=1`, {}, 4500);
-      if (res && res.ok) {
-        const json = await res.json();
-        const coverId = json?.docs?.[0]?.cover_i;
-        if (coverId) return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
-      }
-    } else if (/serie/.test(cat)) {
-      const res = await fetchWithTimeout(`https://api.tvmaze.com/singlesearch/shows?q=${encoded}`, {}, 4500);
-      if (res && res.ok) {
-        const json = await res.json();
-        const img = json?.image?.medium || json?.image?.original;
-        if (img) return img;
-      }
-    } else if (/film/.test(cat)) {
-      const res = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encoded}&media=movie&limit=1`, {}, 4500);
-      if (res && res.ok) {
-        const json = await res.json();
-        const art = json?.results?.[0]?.artworkUrl100;
-        if (art) return art.replace('100x100bb', '300x450bb');
-      }
+    const res = await fetchWithTimeout(targetUrl, {}, 6000);
+    if (res && res.ok) {
+      const data = await res.json();
+      if (data && data.coverUrl) return data.coverUrl;
     }
-
-    const fallbackAniList = await searchAniListMangaCover(cleanTitle);
-    if (fallbackAniList) return fallbackAniList;
   } catch (e) {
-    console.warn('Ricerca copertina automatica fallita:', e);
+    console.warn('Errore proxy copertina Worker:', e);
   }
-
   return '';
 }
 
@@ -205,7 +126,7 @@ export async function searchIsbnData(rawIsbn) {
 
   try {
     const targetUrl = `${WORKER_ENDPOINT}?isbn=${cleanIsbn}`;
-    const res = await fetchWithTimeout(targetUrl, {}, 3500);
+    const res = await fetchWithTimeout(targetUrl, {}, 4000);
 
     if (res && res.ok) {
       const data = await res.json();
