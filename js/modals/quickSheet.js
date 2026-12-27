@@ -1,0 +1,376 @@
+import {
+  appData,
+  state,
+  saveData,
+  pushHistoryAction
+} from '../state.js';
+
+import {
+  syncItemToSupabase,
+  deleteItemFromSupabase
+} from '../supabase.js';
+
+import {
+  getCategoryColor,
+  cleanVolumeNumber,
+  getCoverFallbackText,
+  renderRatingRingHtml
+} from '../ui.js';
+
+import { escapeHtml } from '../scanner.js';
+import { openMangaShelf3D } from '../shelf.js';
+import {
+  showCustomConfirm,
+  showCustomPrompt,
+  showCustomSeriesDeleteDialog
+} from './dialogs.js';
+
+let callbacks = {
+  renderList: () => {},
+  showToastNotice: () => {},
+  deleteItemWithUndo: () => {},
+  openEditModal: () => {}
+};
+
+const quickActionModalBackdrop = document.getElementById('quickActionModalBackdrop');
+const closeQuickSheetBtn = document.getElementById('closeQuickSheetBtn');
+const quickSheetTopBar = document.getElementById('quickSheetTopBar');
+const quickSheetCoverWrap = document.getElementById('quickSheetCoverWrap');
+const quickSheetTitle = document.getElementById('quickSheetTitle');
+const quickSheetSubtitle = document.getElementById('quickSheetSubtitle');
+const quickSheetRingWrap = document.getElementById('quickSheetRingWrap');
+const quickStatusPills = document.getElementById('quickStatusPills');
+const quickRatingSlider = document.getElementById('quickRatingSlider');
+const quickRatingNumber = document.getElementById('quickRatingNumber');
+const quickVolMinusBtn = document.getElementById('quickVolMinusBtn');
+const quickVolValue = document.getElementById('quickVolValue');
+const quickVolPlusBtn = document.getElementById('quickVolPlusBtn');
+const quickChapMinusBtn = document.getElementById('quickChapMinusBtn');
+const quickChapValue = document.getElementById('quickChapValue');
+const quickChapPlusBtn = document.getElementById('quickChapPlusBtn');
+const quickPrivateCommentInput = document.getElementById('quickPrivateCommentInput');
+const quickEditCoverBtn = document.getElementById('quickEditCoverBtn');
+const quickOpenShelfBtn = document.getElementById('quickOpenShelfBtn');
+const quickOpenFullEditBtn = document.getElementById('quickOpenFullEditBtn');
+const quickDeleteBtn = document.getElementById('quickDeleteBtn');
+
+let quickCommentTimer = null;
+
+export function initQuickSheetModal(appCallbacks) {
+  callbacks = { ...callbacks, ...appCallbacks };
+
+  if (closeQuickSheetBtn) closeQuickSheetBtn.addEventListener('click', closeQuickActionSheet);
+  if (quickActionModalBackdrop) {
+    quickActionModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === quickActionModalBackdrop) closeQuickActionSheet();
+    });
+  }
+
+  if (quickStatusPills) {
+    quickStatusPills.querySelectorAll('.quick-status-pill').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!state.currentActiveSeries) return;
+        const item = state.currentActiveSeries.representativeItem;
+        const status = btn.dataset.status;
+        const prev = { ...item };
+
+        if (status === 'Completato') {
+          item.completed = true;
+          item.isRead = true;
+          item.unplayed = false;
+        } else if (status === 'In corso') {
+          item.completed = false;
+          item.isRead = false;
+          item.unplayed = false;
+        } else if (status === 'Da iniziare') {
+          item.completed = false;
+          item.isRead = false;
+          item.unplayed = true;
+        }
+
+        pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+        saveData();
+        syncQuickSheetVisuals(item);
+        callbacks.renderList();
+        await syncItemToSupabase(item, saveData);
+      });
+    });
+  }
+
+  if (quickRatingSlider) {
+    quickRatingSlider.addEventListener('input', () => {
+      if (!state.currentActiveSeries) return;
+      const val = parseInt(quickRatingSlider.value, 10);
+      if (quickRatingNumber) quickRatingNumber.value = val;
+      if (quickSheetRingWrap) quickSheetRingWrap.innerHTML = renderRatingRingHtml(val, false);
+    });
+    quickRatingSlider.addEventListener('change', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      const val = Math.max(0, Math.min(100, parseInt(quickRatingSlider.value, 10) || 0));
+      const prev = { ...item };
+      item.rating = val;
+      item.unplayed = false;
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+      saveData();
+      syncQuickSheetVisuals(item);
+      callbacks.renderList();
+      await syncItemToSupabase(item, saveData);
+    });
+  }
+
+  if (quickRatingNumber) {
+    quickRatingNumber.addEventListener('change', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      const prev = { ...item };
+      if (quickRatingNumber.value === '') {
+        item.rating = null;
+      } else {
+        const val = Math.max(0, Math.min(100, parseInt(quickRatingNumber.value, 10) || 0));
+        item.rating = val;
+        item.unplayed = false;
+      }
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+      saveData();
+      syncQuickSheetVisuals(item);
+      callbacks.renderList();
+      await syncItemToSupabase(item, saveData);
+    });
+  }
+
+  if (quickPrivateCommentInput) {
+    quickPrivateCommentInput.addEventListener('input', () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      item.privateComment = quickPrivateCommentInput.value;
+      saveData();
+      if (quickCommentTimer) clearTimeout(quickCommentTimer);
+      quickCommentTimer = setTimeout(async () => {
+        callbacks.renderList();
+        await syncItemToSupabase(item, saveData);
+      }, 450);
+    });
+  }
+
+  if (quickEditCoverBtn) {
+    quickEditCoverBtn.addEventListener('click', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      const nextUrl = await showCustomPrompt(
+        'Copertina',
+        'Incolla l\'URL dell\'immagine di copertina (lascia vuoto per rimuoverla):',
+        item.coverUrl || '',
+        'https://...'
+      );
+      if (nextUrl === null) return;
+      const prev = { ...item };
+      item.coverUrl = nextUrl.trim();
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+      saveData();
+      syncQuickSheetVisuals(item);
+      callbacks.renderList();
+      await syncItemToSupabase(item, saveData);
+      callbacks.showToastNotice('Copertina aggiornata');
+    });
+  }
+
+  if (quickVolPlusBtn) {
+    quickVolPlusBtn.addEventListener('click', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      await updateVolumeStep(item.id, 1);
+      const updatedClean = cleanVolumeNumber(item.number);
+      quickVolValue.textContent = updatedClean ? `#${updatedClean}` : 'Singolo';
+    });
+  }
+
+  if (quickVolMinusBtn) {
+    quickVolMinusBtn.addEventListener('click', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      await updateVolumeStep(item.id, -1);
+      const updatedClean = cleanVolumeNumber(item.number);
+      quickVolValue.textContent = updatedClean ? `#${updatedClean}` : 'Singolo';
+    });
+  }
+
+  if (quickChapPlusBtn) {
+    quickChapPlusBtn.addEventListener('click', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      await updateChapterStep(item.id, 1);
+      quickChapValue.textContent = item.readingChapter || '0';
+    });
+  }
+
+  if (quickChapMinusBtn) {
+    quickChapMinusBtn.addEventListener('click', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      await updateChapterStep(item.id, -1);
+      quickChapValue.textContent = item.readingChapter || '0';
+    });
+  }
+
+  if (quickOpenShelfBtn) {
+    quickOpenShelfBtn.addEventListener('click', () => {
+      if (!state.currentActiveSeries) return;
+      const title = state.currentActiveSeries.representativeItem.title;
+      const cat = state.currentActiveSeries.representativeItem.category;
+      closeQuickActionSheet();
+      openMangaShelf3D(title, cat);
+    });
+  }
+
+  if (quickOpenFullEditBtn) {
+    quickOpenFullEditBtn.addEventListener('click', () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      closeQuickActionSheet();
+      callbacks.openEditModal(item);
+    });
+  }
+
+  if (quickDeleteBtn) {
+    quickDeleteBtn.addEventListener('click', () => {
+      if (!state.currentActiveSeries) return;
+      const s = state.currentActiveSeries;
+      closeQuickActionSheet();
+      handleDeletePossedutiPrompt(s);
+    });
+  }
+}
+
+function getItemLogicalStatus(item) {
+  if (item.completed || item.isRead) return 'Completato';
+  if (item.unplayed) return 'Da iniziare';
+  return 'In corso';
+}
+
+function syncQuickSheetVisuals(item) {
+  const catColor = getCategoryColor(item.category || 'Generale');
+  if (quickSheetTopBar) quickSheetTopBar.style.background = catColor;
+
+  if (quickSheetCoverWrap) {
+    if (item.coverUrl) {
+      quickSheetCoverWrap.innerHTML = `<img src="${escapeHtml(item.coverUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" onerror="this.remove();">`;
+    } else {
+      quickSheetCoverWrap.innerHTML = `<span class="bento-cover-fallback">${escapeHtml(getCoverFallbackText(item))}</span>`;
+    }
+  }
+
+  if (quickSheetRingWrap) {
+    quickSheetRingWrap.innerHTML = renderRatingRingHtml(item.rating, item.unplayed);
+  }
+
+  const activeStatus = getItemLogicalStatus(item);
+  if (quickStatusPills) {
+    quickStatusPills.querySelectorAll('.quick-status-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.status === activeStatus);
+    });
+  }
+
+  const numericScore = (item.rating !== null && item.rating !== undefined && !isNaN(Number(item.rating))) ? Number(item.rating) : 0;
+  if (quickRatingSlider) quickRatingSlider.value = numericScore;
+  if (quickRatingNumber) quickRatingNumber.value = (item.rating !== null && item.rating !== undefined) ? item.rating : '';
+}
+
+export function openQuickActionSheet(series) {
+  state.currentActiveSeries = series;
+  const item = series.representativeItem;
+
+  quickSheetTitle.textContent = item.title;
+  const cleanNum = cleanVolumeNumber(series.maxNumber || item.number);
+  if (quickSheetSubtitle) {
+    quickSheetSubtitle.textContent = cleanNum ? `#${cleanNum}` : '';
+  }
+
+  quickVolValue.textContent = cleanNum ? `#${cleanNum}` : 'Singolo';
+  quickChapValue.textContent = item.readingChapter || '0';
+  if (quickPrivateCommentInput) {
+    quickPrivateCommentInput.value = item.privateComment || '';
+  }
+
+  if (quickOpenShelfBtn) {
+    const isShelfCat = /manga|comic|fumett|libr/i.test(item.category || '');
+    quickOpenShelfBtn.style.display = isShelfCat ? 'flex' : 'none';
+  }
+
+  syncQuickSheetVisuals(item);
+  quickActionModalBackdrop.classList.add('active');
+}
+
+export function closeQuickActionSheet() {
+  quickActionModalBackdrop.classList.remove('active');
+  state.currentActiveSeries = null;
+}
+
+export async function updateChapterStep(itemId, delta) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+
+  const prev = { ...item };
+  const currentStr = String(item.readingChapter || '').trim();
+  const currentNumMatch = currentStr.match(/\d+/);
+  const currentVal = currentNumMatch ? parseInt(currentNumMatch[0], 10) : 0;
+  const nextVal = Math.max(0, currentVal + delta);
+
+  let updatedString = '';
+  if (currentStr && isNaN(Number(currentStr))) {
+    updatedString = currentStr.replace(/\d+/, String(nextVal));
+  } else {
+    updatedString = String(nextVal);
+  }
+
+  item.readingChapter = updatedString;
+  pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+
+  saveData();
+  await syncItemToSupabase(item, saveData);
+  callbacks.renderList();
+}
+
+export async function updateVolumeStep(itemId, delta) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+
+  const prev = { ...item };
+  const currentNum = parseInt(cleanVolumeNumber(item.number) || '0', 10);
+  const nextNum = Math.max(1, (isNaN(currentNum) ? 0 : currentNum) + delta);
+
+  item.number = String(nextNum);
+  pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+
+  saveData();
+  await syncItemToSupabase(item, saveData);
+  callbacks.renderList();
+  callbacks.showToastNotice(`"${item.title}" aggiornato al Vol. #${nextNum}`);
+}
+
+export async function handleDeletePossedutiPrompt(series) {
+  const title = series.representativeItem.title;
+  const count = series.allVolumes.length;
+
+  if (count <= 1) {
+    const confirmed = await showCustomConfirm(`Vuoi eliminare definitivamente "${title}" dalla collezione?`);
+    if (confirmed) {
+      callbacks.deleteItemWithUndo(series.representativeItem);
+    }
+    return;
+  }
+
+  const choice = await showCustomSeriesDeleteDialog(title, series.maxNumber, count);
+
+  if (choice === 'LAST') {
+    callbacks.deleteItemWithUndo(series.representativeItem);
+  } else if (choice === 'ALL') {
+    pushHistoryAction({ type: 'DELETE', data: [...series.allVolumes] });
+    const idsToDelete = series.allVolumes.map(v => v.id);
+    appData.items = appData.items.filter(i => !idsToDelete.includes(i.id));
+    saveData();
+    for (const id of idsToDelete) await deleteItemFromSupabase(id);
+    callbacks.renderList();
+    callbacks.showToastNotice(`Cancellata l'intera serie "${title}"`);
+  }
+}
