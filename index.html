@@ -203,6 +203,18 @@
     </main>
   </div>
 
+  <!-- MODALE GRUPPO / MATRIOSCA -->
+  <div class="modal-backdrop" id="groupModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+    <div class="modal-card bento-quick-sheet" style="max-width: 520px;">
+      <div class="quick-sheet-top-bar" id="groupModalTopBar"></div>
+      <div class="modal-header" style="margin-bottom: 0.75rem;">
+        <h2 id="groupModalTitle">Gruppo Saga</h2>
+        <button type="button" class="close-btn" id="closeGroupModalBtn" aria-label="Chiudi gruppo">&times;</button>
+      </div>
+      <div class="group-children-list" id="groupChildrenList"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="quickActionModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="quickSheetTitle">
     <div class="modal-card quick-action-sheet bento-quick-sheet">
       <div class="quick-sheet-top-bar" id="quickSheetTopBar"></div>
@@ -370,6 +382,12 @@
           </div>
           <input type="text" id="itemTitle" list="existingTitlesList" placeholder="es. Berserk, Cyberpunk 2077, Dune..." required autocomplete="off">
           <datalist id="existingTitlesList"></datalist>
+        </div>
+
+        <div class="input-group" id="groupNameWrapper">
+          <label for="itemGroupName">Gruppo / Saga (opzionale, per accorpare nei Posseduti)</label>
+          <input type="text" id="itemGroupName" list="existingGroupsList" placeholder="es. 20th Century Boys" autocomplete="off">
+          <datalist id="existingGroupsList"></datalist>
         </div>
 
         <div class="scanner-container" id="scannerContainer" style="display: none;">
