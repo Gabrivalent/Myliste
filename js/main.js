@@ -743,66 +743,66 @@ async function createDirectNextOwnedVolume(series) {
 function createItemCard(item, isCompact) {
   const card = document.createElement('div');
   card.dataset.id = item.id;
+  const catName = escapeHtml(item.category || 'Generale');
   const catColor = getCategoryColor(item.category || 'Generale');
   const dateInfo = getDateStatus(item.date);
   const cleanNum = cleanVolumeNumber(item.number);
 
-  const compactClass = isCompact ? 'compact-purchased' : '';
-  card.className = `item-card bento-card ${compactClass}`;
-  card.style.setProperty('--cat-accent', catColor);
-  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
-
-  let checkHtml = '';
+  /* ===== SEZIONE ACQUISTI: LAYOUT CLASSICO COME PRIMA ===== */
   if (item.set === 'Acquisti') {
-    checkHtml = `
-      <div class="bento-check-wrap">
-        <button type="button" class="check-btn ${item.purchased ? 'checked' : ''}" aria-label="${item.purchased ? 'Segna da comprare' : 'Segna come acquistato'}">
-          <div class="custom-checkbox">
-            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-              <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
-            </svg>
-          </div>
-        </button>
-      </div>
+    const isVariant = Boolean(item.isVariant || (item.number && String(item.number).toLowerCase().includes('variant')));
+    const statusClass = dateInfo.colorClass || '';
+    const compactClass = isCompact ? 'compact-purchased' : '';
+    card.className = `item-card ${statusClass} ${compactClass}`;
+
+    const checkHtml = `
+      <button type="button" class="check-btn ${item.purchased ? 'checked' : ''}" aria-label="${item.purchased ? 'Segna da comprare' : 'Segna come acquistato'}">
+        <div class="custom-checkbox">
+          <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+            <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+          </svg>
+        </div>
+      </button>
     `;
-  }
 
-  let dateBadgeHtml = '';
-  if (item.set === 'Acquisti' && item.date) {
-    const badgeClass = dateInfo.badgeType === 'today' ? 'badge-today' :
-                       dateInfo.badgeType === 'countdown' ? 'badge-countdown' : '';
-    dateBadgeHtml = `<span class="date-badge ${badgeClass}">${escapeHtml(dateInfo.badgeText)}</span>`;
-  }
+    let dateBadgeHtml = '';
+    if (item.date) {
+      const badgeClass = dateInfo.badgeType === 'today' ? 'badge-today' :
+                         dateInfo.badgeType === 'countdown' ? 'badge-countdown' : '';
+      dateBadgeHtml = `<span class="date-badge ${badgeClass}">${escapeHtml(dateInfo.badgeText)}</span>`;
+    }
 
-  const watermarkText = buildWatermarkText(item);
-  const commentHtml = item.privateComment ? `<div class="bento-comment">${escapeHtml(item.privateComment)}</div>` : '';
-  const statusPillsHtml = item.set === 'Acquisti'
-    ? (dateBadgeHtml || `<span class="bento-pill">In lista</span>`)
-    : buildStatusPillsHtml(item);
+    const plusNextHtml = (cleanNum && !isNaN(parseInt(cleanNum, 10)) && !item.completed)
+      ? `<button type="button" class="quick-plus-btn" title="Aggiungi il volume successivo">+1</button>`
+      : '';
 
-  card.innerHTML = `
-    ${checkHtml}
-    ${buildCoverHtml(item)}
-    <div class="bento-body">
-      <div class="bento-title">${escapeHtml(item.title)}</div>
-      <div class="bento-status-row">
-        ${statusPillsHtml}
+    const mainValueHtml = cleanNum ? `<span class="item-num">#${escapeHtml(cleanNum)}</span>` : '';
+    const completedHtml = item.completed ? `<span class="completed-badge">Fine</span>` : '';
+    const foilBadgeHtml = isVariant ? `<span class="foil-sparkle-badge">★ Variant</span>` : '';
+
+    card.innerHTML = `
+      <div class="card-left-section">
+        ${checkHtml}
+        <div class="item-main-details">
+          <div class="item-tags-row">
+            <span class="item-tag-inline" style="color: ${catColor};">${catName}</span>
+            ${completedHtml}
+            ${foilBadgeHtml}
+          </div>
+          <span class="item-name">${escapeHtml(item.title)}</span>
+        </div>
       </div>
-      ${commentHtml}
-    </div>
-    <div class="bento-right">
-      ${item.set === 'Acquisti' ? '' : renderRatingRingHtml(item.rating, item.unplayed)}
-      <div class="bento-hover-actions">
-        ${item.set === 'Acquisti' && cleanNum && !isNaN(parseInt(cleanNum, 10)) && !item.completed ? `<button type="button" class="quick-plus-btn" title="Aggiungi volume successivo">+1</button>` : ''}
-        <button type="button" class="icon-btn delete-card-btn" title="Elimina" aria-label="Elimina">
+
+      <div class="card-right-section">
+        ${dateBadgeHtml}
+        ${plusNextHtml}
+        ${mainValueHtml}
+        <button type="button" class="icon-btn delete-card-btn" title="Elimina volume" aria-label="Elimina volume">
           ${TRASH_SVG}
         </button>
       </div>
-    </div>
-    ${watermarkText ? `<span class="bento-watermark">${escapeHtml(watermarkText)}</span>` : ''}
-  `;
+    `;
 
-  if (item.set === 'Acquisti') {
     card.querySelector('.check-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       const prev = { ...item };
@@ -854,7 +854,55 @@ function createItemCard(item, isCompact) {
         showToastNotice(`"${newItem.title} #${nextNum}" aggiunto agli Acquisti!`);
       });
     }
+
+    const delBtn = card.querySelector('.delete-card-btn');
+    if (delBtn) {
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const displayTitle = formatDisplayTitle(item);
+        if (confirm(`Vuoi davvero eliminare "${displayTitle}"?`)) {
+          deleteItemWithUndo(item);
+        }
+      });
+    }
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.check-btn') || e.target.closest('.quick-plus-btn') || e.target.closest('.delete-card-btn')) return;
+      openEditModal(item);
+    });
+
+    return card;
   }
+
+  /* ===== ALTRE SEZIONI (LISTE): STILE BENTO GLASS ===== */
+  const compactClass = isCompact ? 'compact-purchased' : '';
+  card.className = `item-card bento-card ${compactClass}`;
+  card.style.setProperty('--cat-accent', catColor);
+  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
+
+  const watermarkText = buildWatermarkText(item);
+  const commentHtml = item.privateComment ? `<div class="bento-comment">${escapeHtml(item.privateComment)}</div>` : '';
+  const statusPillsHtml = buildStatusPillsHtml(item);
+
+  card.innerHTML = `
+    ${buildCoverHtml(item)}
+    <div class="bento-body">
+      <div class="bento-title">${escapeHtml(item.title)}</div>
+      <div class="bento-status-row">
+        ${statusPillsHtml}
+      </div>
+      ${commentHtml}
+    </div>
+    <div class="bento-right">
+      ${renderRatingRingHtml(item.rating, item.unplayed)}
+      <div class="bento-hover-actions">
+        <button type="button" class="icon-btn delete-card-btn" title="Elimina" aria-label="Elimina">
+          ${TRASH_SVG}
+        </button>
+      </div>
+    </div>
+    ${watermarkText ? `<span class="bento-watermark">${escapeHtml(watermarkText)}</span>` : ''}
+  `;
 
   const delBtn = card.querySelector('.delete-card-btn');
   if (delBtn) {
@@ -868,7 +916,7 @@ function createItemCard(item, isCompact) {
   }
 
   card.addEventListener('click', (e) => {
-    if (e.target.closest('.check-btn') || e.target.closest('.quick-plus-btn') || e.target.closest('.delete-card-btn')) return;
+    if (e.target.closest('.delete-card-btn')) return;
     openEditModal(item);
   });
 
