@@ -1,4 +1,3 @@
-// js/state.js
 import {
   syncItemToSupabase,
   syncBatchItemsToSupabase,
@@ -12,7 +11,6 @@ export const DEFAULT_DATA = {
 
 export const appData = JSON.parse(localStorage.getItem('collection_data')) || JSON.parse(JSON.stringify(DEFAULT_DATA));
 
-// Migrazione e validazione iniziale dei campi mancanti
 let dataNeedsResave = false;
 appData.items.forEach(item => {
   if (!item.id || item.id > 2147483647 || isNaN(parseInt(item.id, 10))) {
@@ -28,6 +26,7 @@ appData.items.forEach(item => {
   }
   if (typeof item.readingChapter === 'undefined') item.readingChapter = '';
   if (typeof item.privateComment === 'undefined') item.privateComment = '';
+  if (typeof item.coverUrl === 'undefined') item.coverUrl = '';
   if (item.rating && item.rating <= 5) item.rating = item.rating * 20;
   if (!item.createdAt) item.createdAt = new Date().toISOString();
 });
@@ -36,15 +35,16 @@ if (dataNeedsResave) {
   localStorage.setItem('collection_data', JSON.stringify(appData));
 }
 
-// Parametri di navigazione e filtri
+const storedSet = localStorage.getItem('pref_set') || 'Acquisti';
+const initialSet = storedSet === 'Voti' ? 'Posseduti' : storedSet;
+
 export const state = {
-  activeSet: localStorage.getItem('pref_set') || 'Acquisti',
+  activeSet: initialSet,
   activeCategory: localStorage.getItem('pref_category') || 'Generale',
   activeTimeFilter: localStorage.getItem('pref_time_filter') || 'all',
   setSortModes: JSON.parse(localStorage.getItem('pref_set_sort_modes')) || {
     Acquisti: 'date',
     Posseduti: 'name',
-    Voti: 'number',
     Liste: 'name'
   },
   isPurchasedSectionOpen: localStorage.getItem('pref_purchased_open') === 'true',
@@ -58,11 +58,13 @@ export const state = {
 export const SORT_LABELS = {
   date: 'Per Data',
   name: 'Per Nome (A-Z)',
-  number: 'Per Valore / #'
+  number: 'Per Valore / #',
+  rating_desc: 'Voto (Alto → Basso)',
+  rating_asc: 'Voto (Basso → Alto)'
 };
 
 export function getCurrentSortMode() {
-  return state.setSortModes[state.activeSet] || 'date';
+  return state.setSortModes[state.activeSet] || (state.activeSet === 'Acquisti' ? 'date' : 'name');
 }
 
 export function setCurrentSortMode(mode) {
@@ -83,7 +85,6 @@ export function generateUniqueId() {
   return Math.floor(Math.random() * 1900000000) + 1;
 }
 
-// Stack Undo / Redo
 export const historyUndoStack = [];
 export const historyRedoStack = [];
 const MAX_HISTORY_STEPS = 35;
@@ -174,38 +175,6 @@ export async function executeRedo(renderCallback, toastCallback) {
   if (renderCallback) renderCallback();
 }
 
-export async function ensureItemInVoti(title, category) {
-  const titleClean = title.trim().toLowerCase();
-  const catClean = (category || 'Generale').trim().toLowerCase();
-
-  const existsInVoti = appData.items.some(
-    i => i.set === 'Voti' &&
-         i.title.trim().toLowerCase() === titleClean &&
-         (i.category || 'Generale').trim().toLowerCase() === catClean
-  );
-
-  if (!existsInVoti) {
-    const votiItem = {
-      id: generateUniqueId(),
-      title: title.trim(),
-      set: 'Voti',
-      category: category || 'Generale',
-      date: null,
-      number: null,
-      isbn: null,
-      rating: null,
-      unplayed: true,
-      purchased: false,
-      completed: false,
-      isRead: false,
-      isVariant: false,
-      missingGapNotice: null,
-      readingChapter: '',
-      privateComment: '',
-      createdAt: new Date().toISOString()
-    };
-    appData.items.unshift(votiItem);
-    saveData();
-    await syncItemToSupabase(votiItem, saveData);
-  }
+export async function ensureItemInVoti() {
+  return;
 }
