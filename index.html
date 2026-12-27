@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Myliste</title>
 
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%230d0e12'/><circle cx='96' cy='96' r='48' fill='%2338bdf8'/></svg>">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0d0e12">
   <meta name="mobile-web-app-capable" content="yes">
@@ -160,6 +161,10 @@
               </svg>
             </button>
             <div class="more-dropdown-menu" id="moreDropdownMenu">
+              <button type="button" class="more-menu-item" id="autoFetchCoversBtn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                <span>Cerca copertine mancanti</span>
+              </button>
               <button type="button" class="more-menu-item" id="openBatchTopBtn">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z"/></svg>
                 <span>Aggiungi blocco volumi</span>
@@ -404,8 +409,8 @@
         </div>
 
         <div class="input-group" id="coverUrlGroupWrapper">
-          <label for="itemCoverUrl">URL Copertina (opzionale)</label>
-          <input type="text" id="itemCoverUrl" placeholder="https://... (auto da ISBN se vuoto)">
+          <label for="itemCoverUrl">URL Copertina (lascia vuoto per ricerca automatica)</label>
+          <input type="text" id="itemCoverUrl" placeholder="Auto-ricerca per titolo se vuoto">
         </div>
 
         <div class="input-group" id="variantGroupWrapper">
