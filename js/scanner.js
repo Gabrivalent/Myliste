@@ -86,7 +86,7 @@ export function parseMangaMetadata(mainTitle = '', subTitle = '') {
   };
 }
 
-async function fetchWithTimeout(url, timeoutMs = 3500) {
+async function fetchWithTimeout(url, timeoutMs = 4000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -97,6 +97,57 @@ async function fetchWithTimeout(url, timeoutMs = 3500) {
     clearTimeout(id);
     return null;
   }
+}
+
+export async function searchCoverByTitle(title, category = '') {
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) return '';
+
+  const cat = String(category || '').toLowerCase();
+  const encoded = encodeURIComponent(cleanTitle);
+
+  try {
+    if (/manga|comic|fumett/.test(cat)) {
+      const res = await fetchWithTimeout(`https://api.jikan.moe/v4/manga?q=${encoded}&limit=1`, 4500);
+      if (res && res.ok) {
+        const json = await res.json();
+        const img = json?.data?.[0]?.images?.jpg?.image_url || json?.data?.[0]?.images?.webp?.image_url;
+        if (img) return img;
+      }
+    } else if (/libr/.test(cat)) {
+      const res = await fetchWithTimeout(`https://openlibrary.org/search.json?title=${encoded}&limit=1`, 4500);
+      if (res && res.ok) {
+        const json = await res.json();
+        const coverId = json?.docs?.[0]?.cover_i;
+        if (coverId) return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
+      }
+    } else if (/serie/.test(cat)) {
+      const res = await fetchWithTimeout(`https://api.tvmaze.com/singlesearch/shows?q=${encoded}`, 4500);
+      if (res && res.ok) {
+        const json = await res.json();
+        const img = json?.image?.medium || json?.image?.original;
+        if (img) return img;
+      }
+    } else if (/film/.test(cat)) {
+      const res = await fetchWithTimeout(`https://itunes.apple.com/search?term=${encoded}&media=movie&limit=1`, 4500);
+      if (res && res.ok) {
+        const json = await res.json();
+        const art = json?.results?.[0]?.artworkUrl100;
+        if (art) return art.replace('100x100bb', '300x450bb');
+      }
+    }
+
+    const fallbackRes = await fetchWithTimeout(`https://api.jikan.moe/v4/manga?q=${encoded}&limit=1`, 4000);
+    if (fallbackRes && fallbackRes.ok) {
+      const json = await fallbackRes.json();
+      const img = json?.data?.[0]?.images?.jpg?.image_url;
+      if (img) return img;
+    }
+  } catch (e) {
+    console.warn('Ricerca copertina automatica fallita:', e);
+  }
+
+  return '';
 }
 
 export async function searchIsbnData(rawIsbn) {
