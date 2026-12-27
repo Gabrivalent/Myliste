@@ -16,7 +16,8 @@ import {
   resetCheckerPreview,
   escapeHtml,
   getLastScanCategory,
-  setLastScanCategory
+  setLastScanCategory,
+  searchCoverByTitle
 } from './scanner.js';
 
 import {
@@ -89,6 +90,7 @@ const setTabs = document.getElementById('setTabs');
 const timeFilterRow = document.getElementById('timeFilterRow');
 const toggleSortBtn = document.getElementById('toggleSortBtn');
 const sortIndicatorText = document.getElementById('sortIndicatorText');
+const autoFetchCoversBtn = document.getElementById('autoFetchCoversBtn');
 
 const seriesSearchInput = document.getElementById('seriesSearchInput');
 const clearSearchBtn = document.getElementById('clearSearchBtn');
@@ -129,6 +131,7 @@ const authErrorMsg = document.getElementById('authErrorMsg');
 const logoutBtn = document.getElementById('logoutBtn');
 
 let alphabetRailElement = null;
+let isBatchFetchingCovers = false;
 
 function hexToRgba(hex, alpha = 0.16) {
   const clean = String(hex || '#38bdf8').replace('#', '');
@@ -201,6 +204,52 @@ toggleSortBtn.addEventListener('click', () => {
   sortIndicatorText.textContent = SORT_LABELS[mode] || 'Per Data';
   renderList();
 });
+
+if (autoFetchCoversBtn) {
+  autoFetchCoversBtn.addEventListener('click', async () => {
+    if (moreDropdownMenu) moreDropdownMenu.classList.remove('open');
+    if (isBatchFetchingCovers) return;
+
+    const missingGroups = new Map();
+    appData.items.forEach(item => {
+      if (item.set === 'Acquisti' || item.coverUrl) return;
+      const key = `${item.title.trim().toLowerCase()}|||${(item.category || 'Generale').trim().toLowerCase()}`;
+      if (!missingGroups.has(key)) {
+        missingGroups.set(key, { title: item.title, category: item.category || 'Generale', items: [] });
+      }
+      missingGroups.get(key).items.push(item);
+    });
+
+    const total = missingGroups.size;
+    if (total === 0) {
+      showToastNotice('Tutte le schede hanno già una copertina!');
+      return;
+    }
+
+    isBatchFetchingCovers = true;
+    let foundCount = 0;
+    let doneCount = 0;
+
+    for (const group of missingGroups.values()) {
+      doneCount++;
+      showToastNotice(`Ricerca copertine: ${doneCount}/${total} (${group.title})...`);
+      const cover = await searchCoverByTitle(group.title, group.category);
+      if (cover) {
+        foundCount++;
+        for (const it of group.items) {
+          it.coverUrl = cover;
+          await syncItemToSupabase(it, saveData);
+        }
+        saveData();
+        renderList();
+      }
+      await new Promise(r => setTimeout(r, 380));
+    }
+
+    isBatchFetchingCovers = false;
+    showToastNotice(`Fatto! Trovate ${foundCount} copertine su ${total}.`);
+  });
+}
 
 setTabs.addEventListener('click', (e) => {
   const btn = e.target.closest('.nav-item-btn');
@@ -748,7 +797,6 @@ function createItemCard(item, isCompact) {
   const dateInfo = getDateStatus(item.date);
   const cleanNum = cleanVolumeNumber(item.number);
 
-  /* ===== SEZIONE ACQUISTI: LAYOUT CLASSICO COME PRIMA ===== */
   if (item.set === 'Acquisti') {
     const isVariant = Boolean(item.isVariant || (item.number && String(item.number).toLowerCase().includes('variant')));
     const statusClass = dateInfo.colorClass || '';
@@ -874,7 +922,6 @@ function createItemCard(item, isCompact) {
     return card;
   }
 
-  /* ===== ALTRE SEZIONI (LISTE): STILE BENTO GLASS ===== */
   const compactClass = isCompact ? 'compact-purchased' : '';
   card.className = `item-card bento-card ${compactClass}`;
   card.style.setProperty('--cat-accent', catColor);
@@ -952,9 +999,14 @@ function renderStandardLayout(items) {
   updateAlphabetRail(groupsList);
 }
 
-export function syncPurchasedWithPosseduti(purchasedItem) {
+export async function syncPurchasedWithPosseduti(purchasedItem) {
   const itemCategory = purchasedItem.category || 'Generale';
   const cleanNum = cleanVolumeNumber(purchasedItem.number);
+  let coverUrl = purchasedItem.coverUrl || '';
+
+  if (!coverUrl && purchasedItem.title) {
+    coverUrl = await searchCoverByTitle(purchasedItem.title, itemCategory);
+  }
 
   const newItem = {
     id: generateUniqueId(),
@@ -964,7 +1016,7 @@ export function syncPurchasedWithPosseduti(purchasedItem) {
     date: null,
     number: cleanNum,
     isbn: purchasedItem.isbn || null,
-    coverUrl: purchasedItem.coverUrl || '',
+    coverUrl,
     rating: null,
     unplayed: true,
     purchased: true,
@@ -983,6 +1035,7 @@ export function syncPurchasedWithPosseduti(purchasedItem) {
 
   showToastNotice(`"${purchasedItem.title}" aggiunto in Posseduti ${cleanNum ? '(Vol. #' + cleanNum + ')' : ''}`);
   saveData();
+  renderList();
 }
 
 export function rollbackPurchasedFromPosseduti(uncheckItem) {
@@ -1051,7 +1104,7 @@ export function showToastNotice(message) {
   }, 4500);
 }
 
-function handleFastScanAction(actionType, payload) {
+async function handleFastScanAction(actionType, payload) {
   const targetSetSelect = document.getElementById('scannerTargetSetPreset');
   const targetSet = targetSetSelect ? targetSetSelect.value : 'Posseduti';
 
@@ -1077,6 +1130,11 @@ function handleFastScanAction(actionType, payload) {
 
     setLastScanCategory(finalCat);
 
+    let coverUrl = payload.coverUrl || '';
+    if (!coverUrl && finalTitle && targetSet !== 'Acquisti') {
+      coverUrl = await searchCoverByTitle(finalTitle, finalCat);
+    }
+
     const isComicOrManga = /manga|comic|fumett/i.test(finalCat);
     const finalVariant = (isComicOrManga && customVariant) ? customVariant.checked : Boolean(payload.isVariant);
 
@@ -1088,7 +1146,7 @@ function handleFastScanAction(actionType, payload) {
       date: null,
       number: finalVol,
       isbn: payload.isbn || null,
-      coverUrl: payload.coverUrl || '',
+      coverUrl,
       rating: null,
       unplayed: targetSet === 'Posseduti',
       purchased: targetSet === 'Posseduti',
