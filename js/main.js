@@ -24,10 +24,11 @@ import {
   getTodayString,
   getDateStatus,
   getMonthYearTitle,
-  getScoreBadgeClass,
   calculateMissingGaps,
   cleanVolumeNumber,
-  formatDisplayTitle
+  formatDisplayTitle,
+  getCoverFallbackText,
+  renderRatingRingHtml
 } from './ui.js';
 
 import {
@@ -36,7 +37,6 @@ import {
   saveData,
   pushHistoryAction,
   generateUniqueId,
-  ensureItemInVoti,
   getCurrentSortMode,
   setCurrentSortMode,
   executeUndo,
@@ -44,10 +44,7 @@ import {
   SORT_LABELS
 } from './state.js';
 
-import {
-  initShelfModule,
-  openMangaShelf3D
-} from './shelf.js';
+import { initShelfModule } from './shelf.js';
 
 import {
   initModals,
@@ -59,15 +56,13 @@ import {
   closeModal,
   closeBatchModal,
   openBatchModal,
-  openStatsModal,
   openFullHistoryModal,
-  openSettingsModal,
   closeSettingsModal,
   handleDeletePossedutiPrompt
 } from './modals.js';
 
 const TRASH_SVG = `
-  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
     <line x1="10" y1="11" x2="10" y2="17"></line>
     <line x1="14" y1="11" x2="14" y2="17"></line>
@@ -135,6 +130,14 @@ const logoutBtn = document.getElementById('logoutBtn');
 
 let alphabetRailElement = null;
 
+function hexToRgba(hex, alpha = 0.16) {
+  const clean = String(hex || '#38bdf8').replace('#', '');
+  const r = parseInt(clean.substring(0, 2), 16) || 56;
+  const g = parseInt(clean.substring(2, 4), 16) || 189;
+  const b = parseInt(clean.substring(4, 6), 16) || 248;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 if (toggleSidebarBtn && twitchSidebar) {
   toggleSidebarBtn.addEventListener('click', () => {
     twitchSidebar.classList.toggle('collapsed');
@@ -184,12 +187,18 @@ if (mobileCategoryFilter) {
 
 toggleSortBtn.addEventListener('click', () => {
   let mode = getCurrentSortMode();
-  if (mode === 'date') mode = 'name';
-  else if (mode === 'name') mode = 'number';
-  else mode = 'date';
+  if (state.activeSet === 'Posseduti') {
+    const order = ['name', 'number', 'rating_desc', 'rating_asc'];
+    const idx = order.indexOf(mode);
+    mode = order[(idx + 1) % order.length];
+  } else {
+    if (mode === 'date') mode = 'name';
+    else if (mode === 'name') mode = 'number';
+    else mode = 'date';
+  }
 
   setCurrentSortMode(mode);
-  sortIndicatorText.textContent = SORT_LABELS[mode];
+  sortIndicatorText.textContent = SORT_LABELS[mode] || 'Per Data';
   renderList();
 });
 
@@ -205,7 +214,9 @@ setTabs.addEventListener('click', (e) => {
   btn.classList.add('active');
   btn.setAttribute('aria-selected', 'true');
   state.activeSet = btn.dataset.set;
+  state.activeTimeFilter = 'all';
   localStorage.setItem('pref_set', state.activeSet);
+  localStorage.setItem('pref_time_filter', 'all');
 
   sortIndicatorText.textContent = SORT_LABELS[getCurrentSortMode()] || 'Per Data';
   updateFilterBarChips();
@@ -226,22 +237,16 @@ export function updateFilterBarChips() {
     timeFilterRow.style.display = 'flex';
     timeFilterRow.innerHTML = `
       <button class="time-chip ${state.activeTimeFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">Tutti</button>
-      <button class="time-chip ${state.activeTimeFilter === 'regular' ? 'active' : ''}" data-filter="regular" type="button">Regolari</button>
-      <button class="time-chip ${state.activeTimeFilter === 'variant' ? 'active' : ''}" data-filter="variant" type="button">★ Solo Variant</button>
-      <button class="time-chip ${state.activeTimeFilter === 'unread' ? 'active' : ''}" data-filter="unread" type="button">Da Leggere</button>
-    `;
-  } else if (state.activeSet === 'Voti') {
-    timeFilterRow.style.display = 'flex';
-    timeFilterRow.innerHTML = `
-      <button class="time-chip ${state.activeTimeFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">Tutti</button>
-      <button class="time-chip ${state.activeTimeFilter === 'scored' ? 'active' : ''}" data-filter="scored" type="button">★ Valutati</button>
-      <button class="time-chip ${state.activeTimeFilter === 'unplayed' ? 'active' : ''}" data-filter="unplayed" type="button">⏳ Da iniziare</button>
+      <button class="time-chip ${state.activeTimeFilter === 'scored' ? 'active' : ''}" data-filter="scored" type="button">Valutati</button>
+      <button class="time-chip ${state.activeTimeFilter === 'unplayed' ? 'active' : ''}" data-filter="unplayed" type="button">Da iniziare</button>
+      <button class="time-chip ${state.activeTimeFilter === 'completed' ? 'active' : ''}" data-filter="completed" type="button">Completati</button>
+      <button class="time-chip ${state.activeTimeFilter === 'unread' ? 'active' : ''}" data-filter="unread" type="button">In corso</button>
     `;
   } else if (state.activeSet === 'Liste') {
     timeFilterRow.style.display = 'flex';
     timeFilterRow.innerHTML = `
       <button class="time-chip ${state.activeTimeFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">Tutti</button>
-      <button class="time-chip ${state.activeTimeFilter === 'hasnum' ? 'active' : ''}" data-filter="hasnum" type="button">Con Volume #</button>
+      <button class="time-chip ${state.activeTimeFilter === 'hasnum' ? 'active' : ''}" data-filter="hasnum" type="button">Con Numero #</button>
       <button class="time-chip ${state.activeTimeFilter === 'nonum' ? 'active' : ''}" data-filter="nonum" type="button">Generici</button>
     `;
   } else {
@@ -312,12 +317,10 @@ function matchesActiveFilter(item) {
       return itemDateObj >= monday && itemDateObj <= sunday;
     }
   } else if (state.activeSet === 'Posseduti') {
-    if (state.activeTimeFilter === 'variant') return Boolean(item.isVariant);
-    if (state.activeTimeFilter === 'regular') return !item.isVariant;
-    if (state.activeTimeFilter === 'unread') return !item.isRead;
-  } else if (state.activeSet === 'Voti') {
-    if (state.activeTimeFilter === 'unplayed') return item.unplayed === true;
-    if (state.activeTimeFilter === 'scored') return item.unplayed !== true && item.rating !== null && item.rating !== undefined;
+    if (state.activeTimeFilter === 'scored') return !item.unplayed && item.rating !== null && item.rating !== undefined;
+    if (state.activeTimeFilter === 'unplayed') return Boolean(item.unplayed);
+    if (state.activeTimeFilter === 'completed') return Boolean(item.completed || item.isRead);
+    if (state.activeTimeFilter === 'unread') return !item.completed && !item.isRead && !item.unplayed;
   } else if (state.activeSet === 'Liste') {
     const hasNum = cleanVolumeNumber(item.number) !== '';
     if (state.activeTimeFilter === 'hasnum') return hasNum;
@@ -333,16 +336,18 @@ function sortItems(itemsArray) {
   return [...itemsArray].sort((a, b) => {
     if (currentSortMode === 'name') {
       return a.title.localeCompare(b.title);
+    } else if (currentSortMode === 'rating_desc') {
+      const scoreA = (a.unplayed || a.rating === null || a.rating === undefined) ? -1 : Number(a.rating);
+      const scoreB = (b.unplayed || b.rating === null || b.rating === undefined) ? -1 : Number(b.rating);
+      return scoreB - scoreA;
+    } else if (currentSortMode === 'rating_asc') {
+      const scoreA = (a.unplayed || a.rating === null || a.rating === undefined) ? 999 : Number(a.rating);
+      const scoreB = (b.unplayed || b.rating === null || b.rating === undefined) ? 999 : Number(b.rating);
+      return scoreA - scoreB;
     } else if (currentSortMode === 'number') {
-      if (state.activeSet === 'Voti') {
-        const scoreA = (a.unplayed ? -1 : (a.rating || 0));
-        const scoreB = (b.unplayed ? -1 : (b.rating || 0));
-        return scoreB - scoreA;
-      } else {
-        const numA = parseInt(cleanVolumeNumber(a.number), 10) || 0;
-        const numB = parseInt(cleanVolumeNumber(b.number), 10) || 0;
-        return numA - numB;
-      }
+      const numA = parseInt(cleanVolumeNumber(a.number), 10) || 0;
+      const numB = parseInt(cleanVolumeNumber(b.number), 10) || 0;
+      return numA - numB;
     } else {
       if (!a.date && !b.date) return 0;
       if (!a.date) return 1;
@@ -363,7 +368,7 @@ function createSectionDivider(label) {
   return div;
 }
 
-function getGroupKeyForCard(item, sortMode, setType) {
+function getGroupKeyForCard(item, sortMode) {
   if (sortMode === 'name') {
     const firstChar = (item.title || '').trim().charAt(0).toUpperCase();
     if (/[0-9]/.test(firstChar)) return '0 - 9';
@@ -371,23 +376,24 @@ function getGroupKeyForCard(item, sortMode, setType) {
     return '#';
   }
 
+  if (sortMode === 'rating_desc' || sortMode === 'rating_asc') {
+    const ref = item.representativeItem || item;
+    if (ref.unplayed || ref.rating === null || ref.rating === undefined) return 'Da iniziare';
+    const score = Number(ref.rating);
+    if (score >= 90) return '90 - 100';
+    if (score >= 80) return '80 - 89';
+    if (score >= 70) return '70 - 79';
+    if (score >= 50) return '50 - 69';
+    return 'Sotto 50';
+  }
+
   if (sortMode === 'number') {
-    if (setType === 'Voti') {
-      if (item.unplayed) return 'Da Iniziare';
-      const score = item.rating || 0;
-      if (score >= 90) return '90 - 100';
-      if (score >= 80) return '80 - 89';
-      if (score >= 70) return '70 - 79';
-      if (score >= 60) return '60 - 69';
-      return 'Sotto il 60';
-    } else {
-      const num = parseInt(cleanVolumeNumber(item.number || (item.maxNumber ? item.maxNumber : '')), 10);
-      if (isNaN(num) || num <= 0) return 'Volume Singolo';
-      if (num <= 10) return 'Vol. 1 - 10';
-      if (num <= 25) return 'Vol. 11 - 25';
-      if (num <= 50) return 'Vol. 26 - 50';
-      return 'Vol. 51+';
-    }
+    const num = parseInt(cleanVolumeNumber(item.number || item.maxNumber || ''), 10);
+    if (isNaN(num) || num <= 0) return 'Singolo / Altro';
+    if (num <= 10) return '#1 - 10';
+    if (num <= 25) return '#11 - 25';
+    if (num <= 50) return '#26 - 50';
+    return '#51+';
   }
 
   if (sortMode === 'date') {
@@ -431,11 +437,50 @@ function updateAlphabetRail(presentGroups) {
   alphabetRailElement = rail;
 }
 
+function buildCoverHtml(item) {
+  if (item.coverUrl) {
+    return `<div class="bento-cover"><img src="${escapeHtml(item.coverUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" onerror="this.parentElement.innerHTML='<span class=\\'bento-cover-fallback\\'>${escapeHtml(getCoverFallbackText(item))}</span>';"></div>`;
+  }
+  return `<div class="bento-cover"><span class="bento-cover-fallback">${escapeHtml(getCoverFallbackText(item))}</span></div>`;
+}
+
+function buildWatermarkText(item, maxNumberOverride = null) {
+  const raw = maxNumberOverride !== null ? cleanVolumeNumber(maxNumberOverride) : cleanVolumeNumber(item.number);
+  if (!raw) return '';
+  if (/^\d+$/.test(raw)) return `#${raw}`;
+  return raw.toUpperCase();
+}
+
+function buildStatusPillsHtml(item, extraOptions = {}) {
+  const pills = [];
+
+  if (item.completed || item.isRead) {
+    pills.push(`<span class="bento-pill status-done">Completato</span>`);
+  } else if (item.unplayed) {
+    pills.push(`<span class="bento-pill status-pending">Da iniziare</span>`);
+  } else {
+    pills.push(`<span class="bento-pill status-progress">In corso</span>`);
+  }
+
+  if (item.readingChapter) {
+    pills.push(`<span class="bento-pill">Cap. ${escapeHtml(item.readingChapter)}</span>`);
+  } else if (extraOptions.hasMissingGaps) {
+    pills.push(`<span class="bento-pill gap-warn">Mancano vol.</span>`);
+  }
+
+  return pills.slice(0, 2).join('');
+}
+
 export function renderList() {
   contentList.innerHTML = '';
   purchasedList.innerHTML = '';
 
-  let filtered = appData.items.filter(item => item.set === state.activeSet);
+  let filtered = [];
+  if (state.activeSet === 'Posseduti') {
+    filtered = appData.items.filter(item => item.set === 'Posseduti' || item.set === 'Voti');
+  } else {
+    filtered = appData.items.filter(item => item.set === state.activeSet);
+  }
 
   if (state.activeCategory !== 'Tutte' && state.activeCategory !== 'Generale') {
     filtered = filtered.filter(item => item.category === state.activeCategory);
@@ -477,7 +522,7 @@ function renderPurchasesLayout(items) {
     if (state.searchSeriesQuery) {
       contentList.innerHTML = `
         <div class="empty-state-box">
-          <span>Nessun volume trovato per "${escapeHtml(state.searchSeriesQuery)}".</span>
+          <span>Nessun elemento trovato per "${escapeHtml(state.searchSeriesQuery)}".</span>
           <button type="button" class="quick-add-search-btn" id="quickAddSearchedBtn">
             + Aggiungi "${escapeHtml(state.searchSeriesQuery)}" agli Acquisti
           </button>
@@ -499,7 +544,7 @@ function renderPurchasesLayout(items) {
   const fragment = document.createDocumentFragment();
 
   sortedActive.forEach(item => {
-    const groupKey = getGroupKeyForCard(item, currentMode, 'Acquisti');
+    const groupKey = getGroupKeyForCard(item, currentMode);
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
       groupsList.push(currentGroup);
@@ -518,34 +563,13 @@ function renderPossedutiAggregatedLayout(items) {
 
   if (filtered.length === 0) {
     updateAlphabetRail([]);
-    contentList.innerHTML = `<div class="empty-state-box">Nessun volume posseduto con questi filtri.</div>`;
+    contentList.innerHTML = `<div class="empty-state-box">Nessun elemento posseduto con questi filtri.</div>`;
     return;
   }
 
   const currentMode = getCurrentSortMode();
-
-  if (state.activeTimeFilter === 'variant') {
-    const sortedVariants = sortItems(filtered);
-    let currentGroup = null;
-    const groupsList = [];
-    const fragment = document.createDocumentFragment();
-
-    sortedVariants.forEach(item => {
-      const groupKey = getGroupKeyForCard(item, currentMode, 'Posseduti');
-      if (groupKey && groupKey !== currentGroup) {
-        currentGroup = groupKey;
-        groupsList.push(currentGroup);
-        fragment.appendChild(createSectionDivider(currentGroup));
-      }
-      fragment.appendChild(createItemCard(item, false));
-    });
-
-    contentList.appendChild(fragment);
-    updateAlphabetRail(groupsList);
-    return;
-  }
-
   const seriesMap = new Map();
+
   filtered.forEach(item => {
     const key = `${item.title.trim().toLowerCase()}|||${(item.category || 'Generale').trim().toLowerCase()}`;
     if (!seriesMap.has(key)) {
@@ -558,11 +582,21 @@ function renderPossedutiAggregatedLayout(items) {
 
   seriesMap.forEach((vols) => {
     const regularVols = vols.filter(v => !v.isVariant);
-    const variantVols = vols.filter(v => v.isVariant);
-
     regularVols.sort((a, b) => (parseInt(cleanVolumeNumber(a.number), 10) || 0) - (parseInt(cleanVolumeNumber(b.number), 10) || 0));
 
+    const ratedItem = vols.find(v => v.rating !== null && v.rating !== undefined && !v.unplayed);
     const highestVolItem = regularVols.length > 0 ? regularVols[regularVols.length - 1] : vols[0];
+
+    if (ratedItem && (highestVolItem.rating === null || highestVolItem.rating === undefined)) {
+      highestVolItem.rating = ratedItem.rating;
+      highestVolItem.unplayed = false;
+    }
+
+    const coverItem = vols.find(v => v.coverUrl);
+    if (coverItem && !highestVolItem.coverUrl) {
+      highestVolItem.coverUrl = coverItem.coverUrl;
+    }
+
     const missingGaps = calculateMissingGaps(regularVols);
     const maxNumClean = cleanVolumeNumber(highestVolItem.number);
 
@@ -573,7 +607,6 @@ function renderPossedutiAggregatedLayout(items) {
       allVolumes: vols,
       regularVolumes: regularVols,
       regularCount: regularVols.length,
-      variantCount: variantVols.length,
       hasMissingGaps: missingGaps.length > 0
     });
   });
@@ -581,6 +614,16 @@ function renderPossedutiAggregatedLayout(items) {
   aggregatedSeriesList.sort((a, b) => {
     if (currentMode === 'name') {
       return a.representativeItem.title.localeCompare(b.representativeItem.title);
+    }
+    if (currentMode === 'rating_desc') {
+      const scoreA = (a.representativeItem.unplayed || a.representativeItem.rating === null || a.representativeItem.rating === undefined) ? -1 : Number(a.representativeItem.rating);
+      const scoreB = (b.representativeItem.unplayed || b.representativeItem.rating === null || b.representativeItem.rating === undefined) ? -1 : Number(b.representativeItem.rating);
+      return scoreB - scoreA;
+    }
+    if (currentMode === 'rating_asc') {
+      const scoreA = (a.representativeItem.unplayed || a.representativeItem.rating === null || a.representativeItem.rating === undefined) ? 999 : Number(a.representativeItem.rating);
+      const scoreB = (b.representativeItem.unplayed || b.representativeItem.rating === null || b.representativeItem.rating === undefined) ? 999 : Number(b.representativeItem.rating);
+      return scoreA - scoreB;
     }
     return (parseInt(b.maxNumber, 10) || 0) - (parseInt(a.maxNumber, 10) || 0);
   });
@@ -590,7 +633,7 @@ function renderPossedutiAggregatedLayout(items) {
   const fragment = document.createDocumentFragment();
 
   aggregatedSeriesList.forEach(series => {
-    const groupKey = getGroupKeyForCard(series, currentMode, 'Posseduti');
+    const groupKey = getGroupKeyForCard(series, currentMode);
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
       groupsList.push(currentGroup);
@@ -607,61 +650,36 @@ function createPossedutiAggregatedCard(series) {
   const item = series.representativeItem;
   const card = document.createElement('div');
   card.dataset.id = item.id;
-  const catName = escapeHtml(item.category || 'Generale');
   const catColor = getCategoryColor(item.category || 'Generale');
 
-  const statusClass = series.hasMissingGaps ? 'status-orange' : 'status-green';
-  card.className = `item-card ${statusClass}`;
+  card.className = 'item-card bento-card';
+  card.style.setProperty('--cat-accent', catColor);
+  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
 
-  const gapBadgeHtml = series.hasMissingGaps
-    ? `<span class="gap-badge" title="Ci sono volumi mancanti nella sequenza">⚠️ Mancano</span>`
-    : '';
-
-  const variantBadgeHtml = series.variantCount > 0 
-    ? `<span class="foil-sparkle-badge">★ ${series.variantCount}</span>` 
-    : '';
-
-  const completedHtml = item.completed ? `<span class="completed-badge">Fine</span>` : '';
-  const readHtml = item.isRead ? `<span class="read-badge">Letto</span>` : '';
-
-  const readingSubtitle = item.readingChapter 
-    ? `· Cap. <span class="reading-pill-highlight">${escapeHtml(item.readingChapter)}</span>` 
-    : '';
-
-  let volumeSubtitle = '';
-  if (!series.maxNumber) {
-    volumeSubtitle = `<span style="color: var(--text-dim); font-size: 0.78rem;">Volume Singolo</span>`;
-  } else {
-    volumeSubtitle = `<span>Ultimo posseduto: <strong style="color: var(--text-primary); font-size: 0.8rem;">#${escapeHtml(series.maxNumber)}</strong></span>`;
-  }
-
-  const displayNumHtml = series.maxNumber ? `<span class="item-num">#${escapeHtml(series.maxNumber)}</span>` : '';
+  const watermarkText = buildWatermarkText(item, series.maxNumber);
+  const statusPillsHtml = buildStatusPillsHtml(item, { hasMissingGaps: series.hasMissingGaps });
+  const commentHtml = item.privateComment ? `<div class="bento-comment">${escapeHtml(item.privateComment)}</div>` : '';
+  const ringHtml = renderRatingRingHtml(item.rating, item.unplayed);
 
   card.innerHTML = `
-    <div class="card-left-section">
-      <div class="item-main-details">
-        <div class="item-tags-row">
-          <span class="item-tag-inline" style="color: ${catColor};">${catName}</span>
-          ${completedHtml}
-          ${readHtml}
-          ${variantBadgeHtml}
-        </div>
-        <span class="item-name">${escapeHtml(item.title)}</span>
-        <div class="item-meta-subtitle">
-          ${volumeSubtitle}
-          ${readingSubtitle}
-        </div>
+    ${buildCoverHtml(item)}
+    <div class="bento-body">
+      <div class="bento-title">${escapeHtml(item.title)}</div>
+      <div class="bento-status-row">
+        ${statusPillsHtml}
+      </div>
+      ${commentHtml}
+    </div>
+    <div class="bento-right">
+      ${ringHtml}
+      <div class="bento-hover-actions">
+        ${series.maxNumber ? `<button type="button" class="quick-plus-btn" title="Aggiungi volume successivo">+1</button>` : ''}
+        <button type="button" class="icon-btn delete-card-btn" title="Elimina" aria-label="Elimina">
+          ${TRASH_SVG}
+        </button>
       </div>
     </div>
-
-    <div class="card-right-section">
-      ${gapBadgeHtml}
-      ${series.maxNumber ? `<button type="button" class="quick-plus-btn" title="Aggiungi rapidamente il volume successivo">+1</button>` : ''}
-      ${displayNumHtml}
-      <button type="button" class="icon-btn delete-card-btn" title="Elimina volume o serie" aria-label="Elimina">
-        ${TRASH_SVG}
-      </button>
-    </div>
+    ${watermarkText ? `<span class="bento-watermark">${escapeHtml(watermarkText)}</span>` : ''}
   `;
 
   const plusBtn = card.querySelector('.quick-plus-btn');
@@ -700,6 +718,7 @@ async function createDirectNextOwnedVolume(series) {
     date: null,
     number: String(nextNumber),
     isbn: null,
+    coverUrl: item.coverUrl || '',
     rating: null,
     unplayed: false,
     purchased: true,
@@ -716,99 +735,71 @@ async function createDirectNextOwnedVolume(series) {
   pushHistoryAction({ type: 'INSERT', data: { ...newItem } });
   saveData();
   await syncItemToSupabase(newItem, saveData);
-  ensureItemInVoti(newItem.title, newItem.category);
 
   renderList();
   showToastNotice(`Aggiunto "${newItem.title} #${nextNumber}" a Posseduti!`);
 }
 
-function createItemCard(item, isCompact, medalIcon = null) {
+function createItemCard(item, isCompact) {
   const card = document.createElement('div');
   card.dataset.id = item.id;
-  const catName = escapeHtml(item.category || 'Generale');
   const catColor = getCategoryColor(item.category || 'Generale');
   const dateInfo = getDateStatus(item.date);
-
   const cleanNum = cleanVolumeNumber(item.number);
-  const isVariant = Boolean(item.isVariant || (item.number && String(item.number).toLowerCase().includes('variant')));
-  const foilClass = isVariant ? 'foil-hologram' : '';
 
-  const statusClass = (item.set === 'Acquisti') ? dateInfo.colorClass : '';
   const compactClass = isCompact ? 'compact-purchased' : '';
-  card.className = `item-card ${statusClass} ${compactClass} ${foilClass}`;
+  card.className = `item-card bento-card ${compactClass}`;
+  card.style.setProperty('--cat-accent', catColor);
+  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
 
   let checkHtml = '';
   if (item.set === 'Acquisti') {
     checkHtml = `
-      <button type="button" class="check-btn ${item.purchased ? 'checked' : ''}" aria-label="${item.purchased ? 'Segna da comprare' : 'Segna come acquistato'}">
-        <div class="custom-checkbox">
-          <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-            <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
-          </svg>
-        </div>
-      </button>
+      <div class="bento-check-wrap">
+        <button type="button" class="check-btn ${item.purchased ? 'checked' : ''}" aria-label="${item.purchased ? 'Segna da comprare' : 'Segna come acquistato'}">
+          <div class="custom-checkbox">
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+              <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+            </svg>
+          </div>
+        </button>
+      </div>
     `;
   }
 
   let dateBadgeHtml = '';
   if (item.set === 'Acquisti' && item.date) {
     const badgeClass = dateInfo.badgeType === 'today' ? 'badge-today' :
-                       dateInfo.badgeType === 'yesterday' ? 'badge-yesterday' :
                        dateInfo.badgeType === 'countdown' ? 'badge-countdown' : '';
     dateBadgeHtml = `<span class="date-badge ${badgeClass}">${escapeHtml(dateInfo.badgeText)}</span>`;
   }
 
-  let plusNextHtml = '';
-  if (item.set === 'Acquisti' && cleanNum && !isNaN(parseInt(cleanNum, 10)) && !item.completed) {
-    plusNextHtml = `<button type="button" class="quick-plus-btn" title="Aggiungi il volume successivo">+1</button>`;
-  }
-
-  let mainValueHtml = '';
-  if (cleanNum) {
-    mainValueHtml = `<span class="item-num">#${escapeHtml(cleanNum)}</span>`;
-  }
-
-  if (item.set === 'Voti') {
-    if (item.unplayed) {
-      mainValueHtml = `
-        <span class="unplayed-badge">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
-            <path d="M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-5.99h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6zm10 14.5V20H8v-3.5l4-4 4 4zm-4-5l-4-4V4h8v3.5l-4 4z"/>
-          </svg>
-          Da iniziare
-        </span>
-      `;
-    } else if (item.rating !== null && item.rating !== undefined) {
-      const scoreClass = getScoreBadgeClass(item.rating);
-      const medalHtml = medalIcon ? `<span>${medalIcon}</span> ` : '';
-      mainValueHtml = `${medalHtml}<span class="score-badge-100 ${scoreClass}">${item.rating}/100</span>`;
-    }
-  }
-
-  const completedHtml = item.completed ? `<span class="completed-badge">Fine</span>` : '';
-  const foilBadgeHtml = isVariant ? `<span class="foil-sparkle-badge">★ Variant</span>` : '';
+  const watermarkText = buildWatermarkText(item);
+  const commentHtml = item.privateComment ? `<div class="bento-comment">${escapeHtml(item.privateComment)}</div>` : '';
+  const statusPillsHtml = item.set === 'Acquisti'
+    ? (dateBadgeHtml || `<span class="bento-pill">In lista</span>`)
+    : buildStatusPillsHtml(item);
 
   card.innerHTML = `
-    <div class="card-left-section">
-      ${checkHtml}
-      <div class="item-main-details">
-        <div class="item-tags-row">
-          <span class="item-tag-inline" style="color: ${catColor};">${catName}</span>
-          ${completedHtml}
-          ${foilBadgeHtml}
-        </div>
-        <span class="item-name">${escapeHtml(item.title)}</span>
+    ${checkHtml}
+    ${buildCoverHtml(item)}
+    <div class="bento-body">
+      <div class="bento-title">${escapeHtml(item.title)}</div>
+      <div class="bento-status-row">
+        ${statusPillsHtml}
+      </div>
+      ${commentHtml}
+    </div>
+    <div class="bento-right">
+      ${item.set === 'Acquisti' ? '' : renderRatingRingHtml(item.rating, item.unplayed)}
+      <div class="bento-hover-actions">
+        ${item.set === 'Acquisti' && cleanNum && !isNaN(parseInt(cleanNum, 10)) && !item.completed ? `<button type="button" class="quick-plus-btn" title="Aggiungi volume successivo">+1</button>` : ''}
+        <button type="button" class="icon-btn delete-card-btn" title="Elimina" aria-label="Elimina">
+          ${TRASH_SVG}
+        </button>
       </div>
     </div>
-
-    <div class="card-right-section">
-      ${dateBadgeHtml}
-      ${plusNextHtml}
-      ${mainValueHtml}
-      <button type="button" class="icon-btn delete-card-btn" title="Elimina volume" aria-label="Elimina volume">
-        ${TRASH_SVG}
-      </button>
-    </div>
+    ${watermarkText ? `<span class="bento-watermark">${escapeHtml(watermarkText)}</span>` : ''}
   `;
 
   if (item.set === 'Acquisti') {
@@ -817,7 +808,7 @@ function createItemCard(item, isCompact, medalIcon = null) {
       const prev = { ...item };
       item.purchased = !item.purchased;
 
-      pushHistoryAction({ type: 'UPDATE', prev: prev, next: { ...item } });
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
       saveData();
       syncItemToSupabase(item, saveData);
 
@@ -843,6 +834,7 @@ function createItemCard(item, isCompact, medalIcon = null) {
           date: null,
           number: String(nextNum),
           isbn: null,
+          coverUrl: item.coverUrl || '',
           rating: null,
           unplayed: false,
           purchased: false,
@@ -898,21 +890,14 @@ function renderStandardLayout(items) {
   const groupsList = [];
   const fragment = document.createDocumentFragment();
 
-  sorted.forEach((item, index) => {
-    const groupKey = getGroupKeyForCard(item, currentMode, state.activeSet);
+  sorted.forEach(item => {
+    const groupKey = getGroupKeyForCard(item, currentMode);
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
       groupsList.push(currentGroup);
       fragment.appendChild(createSectionDivider(currentGroup));
     }
-
-    let medal = null;
-    if (state.activeSet === 'Voti' && !item.unplayed && item.rating !== null) {
-      if (index === 0) medal = '🥇';
-      else if (index === 1) medal = '🥈';
-      else if (index === 2) medal = '🥉';
-    }
-    fragment.appendChild(createItemCard(item, false, medal));
+    fragment.appendChild(createItemCard(item, false));
   });
 
   contentList.appendChild(fragment);
@@ -931,9 +916,10 @@ export function syncPurchasedWithPosseduti(purchasedItem) {
     date: null,
     number: cleanNum,
     isbn: purchasedItem.isbn || null,
+    coverUrl: purchasedItem.coverUrl || '',
     rating: null,
-    unplayed: false,
-    purchased: false,
+    unplayed: true,
+    purchased: true,
     completed: Boolean(purchasedItem.completed),
     isRead: false,
     isVariant: Boolean(purchasedItem.isVariant),
@@ -947,10 +933,6 @@ export function syncPurchasedWithPosseduti(purchasedItem) {
   appData.items.unshift(newItem);
   syncItemToSupabase(newItem, saveData);
 
-  if (!newItem.isVariant) {
-    ensureItemInVoti(newItem.title, newItem.category);
-  }
-
   showToastNotice(`"${purchasedItem.title}" aggiunto in Posseduti ${cleanNum ? '(Vol. #' + cleanNum + ')' : ''}`);
   saveData();
 }
@@ -961,7 +943,7 @@ export function rollbackPurchasedFromPosseduti(uncheckItem) {
   const cleanNum = cleanVolumeNumber(uncheckItem.number);
 
   const existingPosseduto = appData.items.find(
-    i => i.set === 'Posseduti' && 
+    i => i.set === 'Posseduti' &&
          i.title.trim().toLowerCase() === titleClean &&
          (i.category || 'Generale') === itemCategory &&
          cleanVolumeNumber(i.number) === cleanNum
@@ -1033,7 +1015,7 @@ function handleFastScanAction(actionType, payload) {
   if (actionType === 'BUY_EXISTING') {
     const prev = { ...payload };
     payload.purchased = true;
-    pushHistoryAction({ type: 'UPDATE', prev: prev, next: { ...payload } });
+    pushHistoryAction({ type: 'UPDATE', prev, next: { ...payload } });
     saveData();
     syncItemToSupabase(payload, saveData);
     syncPurchasedWithPosseduti(payload);
@@ -1058,8 +1040,9 @@ function handleFastScanAction(actionType, payload) {
       date: null,
       number: finalVol,
       isbn: payload.isbn || null,
+      coverUrl: payload.coverUrl || '',
       rating: null,
-      unplayed: false,
+      unplayed: targetSet === 'Posseduti',
       purchased: targetSet === 'Posseduti',
       completed: false,
       isRead: false,
@@ -1075,10 +1058,6 @@ function handleFastScanAction(actionType, payload) {
     saveData();
     syncItemToSupabase(newItem, saveData);
 
-    if (targetSet === 'Posseduti' && !finalVariant) {
-      ensureItemInVoti(newItem.title, newItem.category);
-    }
-
     renderList();
     showToastNotice(`"${newItem.title}" aggiunto a ${targetSet}!`);
     resetCheckerPreview();
@@ -1089,7 +1068,7 @@ function populateScannerCategories() {
   const customCat = document.getElementById('scannerCustomCat');
   if (!customCat) return;
   customCat.innerHTML = '';
-  
+
   const rememberedCategory = getLastScanCategory(state.activeCategory !== 'Tutte' ? state.activeCategory : 'Manga');
 
   appData.categories.forEach(cat => {
@@ -1148,9 +1127,9 @@ function checkAndTriggerTodayNotifications() {
   );
 
   if (todayReleases.length > 0) {
-    const titleText = todayReleases.length === 1 
+    const titleText = todayReleases.length === 1
       ? `In uscita oggi: ${todayReleases[0].title} ${cleanVolumeNumber(todayReleases[0].number) ? '#' + cleanVolumeNumber(todayReleases[0].number) : ''}`
-      : `Oggi ci sono ${todayReleases.length} uscite in fumetteria!`;
+      : `Oggi ci sono ${todayReleases.length} uscite in programma!`;
 
     const bodyText = todayReleases.map(i => `${i.title} ${cleanVolumeNumber(i.number) ? '#' + cleanVolumeNumber(i.number) : ''}`).join(', ');
 
@@ -1358,6 +1337,11 @@ if (logoutBtn) {
 }
 
 export function initApp() {
+  if (state.activeSet === 'Voti') {
+    state.activeSet = 'Posseduti';
+    localStorage.setItem('pref_set', 'Posseduti');
+  }
+
   document.querySelectorAll('#setTabs .nav-item-btn').forEach(b => {
     const isSelected = b.dataset.set === state.activeSet;
     b.classList.toggle('active', isSelected);
