@@ -108,6 +108,7 @@ export function formatRowToItem(row) {
     date: row.date || null,
     number: row.number || null,
     isbn: row.isbn || null,
+    coverUrl: row.cover_url || row.coverUrl || '',
     rating: (row.rating !== null && row.rating !== undefined) ? Number(row.rating) : null,
     unplayed: Boolean(row.unplayed),
     purchased: Boolean(row.purchased),
@@ -129,12 +130,15 @@ export function createPayloadFromItem(item) {
     date: (item.date && String(item.date).trim()) ? String(item.date).trim() : null,
     number: (item.number !== null && item.number !== undefined && String(item.number).trim()) ? String(item.number).trim() : null,
     isbn: (item.isbn && String(item.isbn).trim()) ? String(item.isbn).trim() : null,
+    cover_url: (item.coverUrl && String(item.coverUrl).trim()) ? String(item.coverUrl).trim() : null,
     rating: (item.rating !== null && item.rating !== undefined && !isNaN(Number(item.rating))) ? Number(item.rating) : null,
     unplayed: Boolean(item.unplayed),
     purchased: Boolean(item.purchased),
     completed: Boolean(item.completed),
     is_read: Boolean(item.isRead || item.is_read),
-    is_variant: Boolean(item.isVariant || item.is_variant)
+    is_variant: Boolean(item.isVariant || item.is_variant),
+    reading_chapter: item.readingChapter ? String(item.readingChapter).trim() : '',
+    private_comment: item.privateComment ? String(item.privateComment).trim() : ''
   };
 
   const numericId = parseInt(item.id, 10);
