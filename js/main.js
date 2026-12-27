@@ -92,6 +92,12 @@ const toggleSortBtn = document.getElementById('toggleSortBtn');
 const sortIndicatorText = document.getElementById('sortIndicatorText');
 const autoFetchCoversBtn = document.getElementById('autoFetchCoversBtn');
 
+const groupModalBackdrop = document.getElementById('groupModalBackdrop');
+const closeGroupModalBtn = document.getElementById('closeGroupModalBtn');
+const groupModalTopBar = document.getElementById('groupModalTopBar');
+const groupModalTitle = document.getElementById('groupModalTitle');
+const groupChildrenList = document.getElementById('groupChildrenList');
+
 const seriesSearchInput = document.getElementById('seriesSearchInput');
 const clearSearchBtn = document.getElementById('clearSearchBtn');
 
@@ -132,6 +138,13 @@ const logoutBtn = document.getElementById('logoutBtn');
 
 let alphabetRailElement = null;
 let isBatchFetchingCovers = false;
+
+if (closeGroupModalBtn && groupModalBackdrop) {
+  closeGroupModalBtn.addEventListener('click', () => groupModalBackdrop.classList.remove('active'));
+  groupModalBackdrop.addEventListener('click', (e) => {
+    if (e.target === groupModalBackdrop) groupModalBackdrop.classList.remove('active');
+  });
+}
 
 function hexToRgba(hex, alpha = 0.16) {
   const clean = String(hex || '#38bdf8').replace('#', '');
@@ -536,7 +549,10 @@ export function renderList() {
   }
 
   if (state.searchSeriesQuery) {
-    filtered = filtered.filter(item => item.title.toLowerCase().includes(state.searchSeriesQuery));
+    filtered = filtered.filter(item =>
+      item.title.toLowerCase().includes(state.searchSeriesQuery) ||
+      (item.groupName && item.groupName.toLowerCase().includes(state.searchSeriesQuery))
+    );
   }
 
   if (state.activeSet === 'Acquisti') {
@@ -646,12 +662,16 @@ function renderPossedutiAggregatedLayout(items) {
       highestVolItem.coverUrl = coverItem.coverUrl;
     }
 
+    const groupItem = vols.find(v => v.groupName && v.groupName.trim());
+    const resolvedGroupName = groupItem ? groupItem.groupName.trim() : '';
+
     const missingGaps = calculateMissingGaps(regularVols);
     const maxNumClean = cleanVolumeNumber(highestVolItem.number);
 
     aggregatedSeriesList.push({
       representativeItem: highestVolItem,
       title: highestVolItem.title,
+      groupName: resolvedGroupName,
       maxNumber: maxNumClean,
       allVolumes: vols,
       regularVolumes: regularVols,
@@ -660,39 +680,139 @@ function renderPossedutiAggregatedLayout(items) {
     });
   });
 
-  aggregatedSeriesList.sort((a, b) => {
-    if (currentMode === 'name') {
-      return a.representativeItem.title.localeCompare(b.representativeItem.title);
+  /* ===== ACCORPAMENTO MATRIOSCA PER GRUPPO / SAGA ===== */
+  const displayEntries = [];
+  const sagaMap = new Map();
+
+  aggregatedSeriesList.forEach(series => {
+    if (series.groupName) {
+      const gKey = `${series.groupName.toLowerCase()}|||${(series.representativeItem.category || 'Generale').toLowerCase()}`;
+      if (!sagaMap.has(gKey)) {
+        sagaMap.set(gKey, {
+          isGroup: true,
+          title: series.groupName,
+          category: series.representativeItem.category || 'Generale',
+          children: []
+        });
+      }
+      sagaMap.get(gKey).children.push(series);
+    } else {
+      displayEntries.push({ isGroup: false, title: series.title, series });
     }
+  });
+
+  sagaMap.forEach(saga => {
+    if (saga.children.length === 1) {
+      displayEntries.push({ isGroup: false, title: saga.children[0].title, series: saga.children[0] });
+    } else {
+      const scores = saga.children
+        .map(c => c.representativeItem)
+        .filter(i => !i.unplayed && i.rating !== null && i.rating !== undefined)
+        .map(i => Number(i.rating));
+      const avgRating = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+      const firstCover = saga.children.find(c => c.representativeItem.coverUrl)?.representativeItem.coverUrl || '';
+      saga.representativeItem = {
+        title: saga.title,
+        category: saga.category,
+        coverUrl: firstCover,
+        rating: avgRating,
+        unplayed: avgRating === null
+      };
+      displayEntries.push(saga);
+    }
+  });
+
+  displayEntries.sort((a, b) => {
+    if (currentMode === 'name') {
+      return a.title.localeCompare(b.title);
+    }
+    const refA = a.isGroup ? a.representativeItem : a.series.representativeItem;
+    const refB = b.isGroup ? b.representativeItem : b.series.representativeItem;
     if (currentMode === 'rating_desc') {
-      const scoreA = (a.representativeItem.unplayed || a.representativeItem.rating === null || a.representativeItem.rating === undefined) ? -1 : Number(a.representativeItem.rating);
-      const scoreB = (b.representativeItem.unplayed || b.representativeItem.rating === null || b.representativeItem.rating === undefined) ? -1 : Number(b.representativeItem.rating);
-      return scoreB - scoreA;
+      const sA = (refA.unplayed || refA.rating === null || refA.rating === undefined) ? -1 : Number(refA.rating);
+      const sB = (refB.unplayed || refB.rating === null || refB.rating === undefined) ? -1 : Number(refB.rating);
+      return sB - sA;
     }
     if (currentMode === 'rating_asc') {
-      const scoreA = (a.representativeItem.unplayed || a.representativeItem.rating === null || a.representativeItem.rating === undefined) ? 999 : Number(a.representativeItem.rating);
-      const scoreB = (b.representativeItem.unplayed || b.representativeItem.rating === null || b.representativeItem.rating === undefined) ? 999 : Number(b.representativeItem.rating);
-      return scoreA - scoreB;
+      const sA = (refA.unplayed || refA.rating === null || refA.rating === undefined) ? 999 : Number(refA.rating);
+      const sB = (refB.unplayed || refB.rating === null || refB.rating === undefined) ? 999 : Number(refB.rating);
+      return sA - sB;
     }
-    return (parseInt(b.maxNumber, 10) || 0) - (parseInt(a.maxNumber, 10) || 0);
+    const maxA = a.isGroup ? 0 : (parseInt(a.series.maxNumber, 10) || 0);
+    const maxB = b.isGroup ? 0 : (parseInt(b.series.maxNumber, 10) || 0);
+    return maxB - maxA;
   });
 
   let currentGroup = null;
   const groupsList = [];
   const fragment = document.createDocumentFragment();
 
-  aggregatedSeriesList.forEach(series => {
-    const groupKey = getGroupKeyForCard(series, currentMode);
+  displayEntries.forEach(entry => {
+    const groupKey = getGroupKeyForCard(entry.isGroup ? entry : entry.series, currentMode);
     if (groupKey && groupKey !== currentGroup) {
       currentGroup = groupKey;
       groupsList.push(currentGroup);
       fragment.appendChild(createSectionDivider(currentGroup));
     }
-    fragment.appendChild(createPossedutiAggregatedCard(series));
+    if (entry.isGroup) {
+      fragment.appendChild(createGroupSagaCard(entry));
+    } else {
+      fragment.appendChild(createPossedutiAggregatedCard(entry.series));
+    }
   });
 
   contentList.appendChild(fragment);
   updateAlphabetRail(groupsList);
+}
+
+function createGroupSagaCard(saga) {
+  const card = document.createElement('div');
+  const catColor = getCategoryColor(saga.category || 'Generale');
+  card.className = 'item-card bento-card';
+  card.style.setProperty('--cat-accent', catColor);
+  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
+
+  const ringHtml = renderRatingRingHtml(saga.representativeItem.rating, saga.representativeItem.unplayed);
+  const subTitles = saga.children.map(c => c.title).join(' · ');
+
+  card.innerHTML = `
+    ${buildCoverHtml(saga.representativeItem)}
+    <div class="bento-body">
+      <div class="bento-title">${escapeHtml(saga.title)}</div>
+      <div class="bento-status-row">
+        <span class="bento-pill status-progress">${saga.children.length} serie</span>
+      </div>
+      <div class="bento-comment">${escapeHtml(subTitles)}</div>
+    </div>
+    <div class="bento-right">
+      ${ringHtml}
+    </div>
+    <span class="bento-watermark">×${saga.children.length}</span>
+  `;
+
+  card.addEventListener('click', () => {
+    openGroupModal(saga);
+  });
+
+  return card;
+}
+
+function openGroupModal(saga) {
+  if (!groupModalBackdrop || !groupChildrenList) return;
+  const catColor = getCategoryColor(saga.category || 'Generale');
+  if (groupModalTopBar) groupModalTopBar.style.background = catColor;
+  if (groupModalTitle) groupModalTitle.textContent = saga.title;
+
+  groupChildrenList.innerHTML = '';
+  saga.children.forEach(series => {
+    const childCard = createPossedutiAggregatedCard(series);
+    childCard.addEventListener('click', () => {
+      groupModalBackdrop.classList.remove('active');
+    }, { capture: true });
+    groupChildrenList.appendChild(childCard);
+  });
+
+  groupModalBackdrop.classList.add('active');
 }
 
 function createPossedutiAggregatedCard(series) {
@@ -762,6 +882,7 @@ async function createDirectNextOwnedVolume(series) {
   const newItem = {
     id: generateUniqueId(),
     title: item.title,
+    groupName: item.groupName || '',
     set: 'Posseduti',
     category: item.category || 'Generale',
     date: null,
@@ -877,6 +998,7 @@ function createItemCard(item, isCompact) {
         const newItem = {
           id: generateUniqueId(),
           title: item.title,
+          groupName: item.groupName || '',
           set: 'Acquisti',
           category: item.category || 'Generale',
           date: null,
@@ -1011,6 +1133,7 @@ export async function syncPurchasedWithPosseduti(purchasedItem) {
   const newItem = {
     id: generateUniqueId(),
     title: purchasedItem.title,
+    groupName: purchasedItem.groupName || '',
     set: 'Posseduti',
     category: itemCategory,
     date: null,
@@ -1141,6 +1264,7 @@ async function handleFastScanAction(actionType, payload) {
     const newItem = {
       id: generateUniqueId(),
       title: finalTitle,
+      groupName: '',
       set: targetSet,
       category: finalCat || 'Generale',
       date: null,
@@ -1305,6 +1429,7 @@ window.addEventListener('keydown', (e) => {
       stopCheckerModal();
       closeQuickActionSheet();
       closeSettingsModal();
+      if (groupModalBackdrop) groupModalBackdrop.classList.remove('active');
     }
     return;
   }
@@ -1324,6 +1449,7 @@ window.addEventListener('keydown', (e) => {
     stopCheckerModal();
     closeQuickActionSheet();
     closeSettingsModal();
+    if (groupModalBackdrop) groupModalBackdrop.classList.remove('active');
   }
 });
 
