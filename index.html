@@ -203,7 +203,6 @@
     </main>
   </div>
 
-  <!-- MODALE GRUPPO / MATRIOSCA -->
   <div class="modal-backdrop" id="groupModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
     <div class="modal-card bento-quick-sheet" style="max-width: 520px;">
       <div class="quick-sheet-top-bar" id="groupModalTopBar"></div>
@@ -370,7 +369,7 @@
       <form id="itemForm">
         <input type="hidden" id="editItemId" value="">
 
-        <div class="input-group">
+        <div class="input-group autocomplete-wrapper">
           <div class="label-with-hint">
             <label for="itemTitle">Nome / Titolo</label>
             <button type="button" class="scan-inline-btn" id="startScanBtn" title="Inquadra codice a barre con la fotocamera">
@@ -380,14 +379,14 @@
               Scansiona ISBN
             </button>
           </div>
-          <input type="text" id="itemTitle" list="existingTitlesList" placeholder="es. Berserk, Cyberpunk 2077, Dune..." required autocomplete="off">
-          <datalist id="existingTitlesList"></datalist>
+          <input type="text" id="itemTitle" placeholder="es. Berserk, Cyberpunk 2077, Dune..." required autocomplete="off">
+          <ul class="autocomplete-dropdown" id="titleAutocompleteList"></ul>
         </div>
 
-        <div class="input-group" id="groupNameWrapper">
+        <div class="input-group autocomplete-wrapper" id="groupNameWrapper">
           <label for="itemGroupName">Gruppo / Saga (opzionale, per accorpare nei Posseduti)</label>
-          <input type="text" id="itemGroupName" list="existingGroupsList" placeholder="es. 20th Century Boys" autocomplete="off">
-          <datalist id="existingGroupsList"></datalist>
+          <input type="text" id="itemGroupName" placeholder="es. 20th Century Boys" autocomplete="off">
+          <ul class="autocomplete-dropdown" id="groupAutocompleteList"></ul>
         </div>
 
         <div class="scanner-container" id="scannerContainer" style="display: none;">
