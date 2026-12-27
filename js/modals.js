@@ -27,7 +27,8 @@ import {
   getLastScanCategory,
   setLastScanCategory,
   escapeHtml,
-  searchIsbnData
+  searchIsbnData,
+  searchCoverByTitle
 } from './scanner.js';
 
 import { openMangaShelf3D } from './shelf.js';
@@ -812,11 +813,18 @@ async function handleSingleItemSubmit(e) {
   const set = targetSet.value;
   let category = categorySelect.value;
   const isbn = itemIsbnInput ? itemIsbnInput.value.replace(/[-\s]/g, '').trim() || null : null;
-  const coverUrl = itemCoverUrl ? itemCoverUrl.value.trim() : '';
+  let coverUrl = itemCoverUrl ? itemCoverUrl.value.trim() : '';
   const privateComment = itemPrivateComment ? itemPrivateComment.value.trim() : '';
 
   if (!category || category === '__NEW_CATEGORY__') category = 'Generale';
   setLastScanCategory(category);
+
+  if (!coverUrl && title && set !== 'Acquisti') {
+    const foundCover = await searchCoverByTitle(title, category);
+    if (foundCover) {
+      coverUrl = foundCover;
+    }
+  }
 
   const isComicOrManga = /manga|comic|fumett/i.test(category);
   const isVariantChecked = isComicOrManga && itemVariantCheckbox ? itemVariantCheckbox.checked : false;
@@ -1094,6 +1102,11 @@ async function handleBatchSubmit(e) {
     return;
   }
 
+  let autoCover = '';
+  if (set === 'Posseduti') {
+    autoCover = await searchCoverByTitle(title, cat);
+  }
+
   const createdItems = [];
   for (let v = start; v <= end; v++) {
     createdItems.push({
@@ -1104,7 +1117,7 @@ async function handleBatchSubmit(e) {
       date: null,
       number: String(v),
       isbn: null,
-      coverUrl: '',
+      coverUrl: autoCover,
       rating: null,
       unplayed: set === 'Posseduti',
       purchased: set === 'Posseduti',
