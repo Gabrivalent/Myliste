@@ -1,14 +1,7 @@
-/* css/modals.css */
-
-/* 1. GESTIONE STATO MODALI: NASCOSTI DI DEFAULT, ATTIVI CON .active */
 .modal-backdrop {
   display: none;
   position: fixed;
   inset: 0;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
   width: 100vw;
   height: 100vh;
   background: rgba(0, 0, 0, 0.78);
@@ -26,11 +19,12 @@
   justify-content: center;
 }
 
-/* 2. SCHEDA MODALE STANDARD */
 .modal-card {
-  background: #14161d;
+  background: rgba(20, 22, 29, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
+  border-radius: 16px;
   width: 100%;
   max-width: 480px;
   max-height: 90vh;
@@ -40,6 +34,138 @@
   color: #fff;
   position: relative;
   box-sizing: border-box;
+}
+
+.bento-quick-sheet {
+  overflow: hidden;
+  padding-top: 1.15rem;
+}
+
+.quick-sheet-top-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #38bdf8;
+}
+
+.quick-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.quick-sheet-cover-wrap {
+  width: 52px;
+  height: 72px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quick-sheet-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.quick-sheet-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-sheet-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-sheet-subtitle {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.quick-sheet-ring-wrap {
+  flex-shrink: 0;
+}
+
+.quick-status-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.quick-status-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 8px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quick-status-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.quick-status-pill.active[data-status="Completato"] {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: #22c55e;
+  color: #4ade80;
+}
+
+.quick-status-pill.active[data-status="In corso"] {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.quick-status-pill.active[data-status="Da iniziare"] {
+  background: rgba(148, 163, 184, 0.2);
+  border-color: #94a3b8;
+  color: #fff;
+}
+
+.quick-rating-editor {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.quick-rating-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.quick-rating-num-input {
+  width: 68px !important;
+  padding: 4px 8px !important;
+  text-align: center;
+  font-weight: 700;
+}
+
+.quick-rating-slider {
+  width: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
 }
 
 .modal-header {
@@ -93,12 +219,6 @@
   align-items: center;
 }
 
-.smart-hint {
-  font-size: 0.72rem;
-  color: #38bdf8;
-}
-
-/* 3. FORM E CAMPI DI INPUT */
 .modal-card form {
   display: flex;
   flex-direction: column;
@@ -145,8 +265,8 @@
   outline: none;
 }
 
-.modal-card input:focus, 
-.modal-card select:focus, 
+.modal-card input:focus,
+.modal-card select:focus,
 .modal-card textarea:focus {
   border-color: #38bdf8;
 }
@@ -238,21 +358,6 @@
   gap: 4px;
 }
 
-/* 4. MODALE SCANNER RAPIDO CON RESET FLICKERING */
-#checkerCameraReader svg,
-#checkerCameraReader canvas,
-#checkerCameraReader > div > div {
-  border-color: rgba(255, 255, 255, 0.2) !important;
-}
-
-#qr-shaded-region {
-  border-color: rgba(0, 0, 0, 0.5) !important;
-}
-
-#checkerCameraReader div[style*="border: 2px solid"] {
-  border: none !important;
-}
-
 .checker-modal-card {
   max-width: 440px;
   width: 95vw;
@@ -303,9 +408,9 @@
   flex-shrink: 0;
 }
 
-#checkerCameraReader, 
-#checkerCameraReader video, 
-#scannerReader, 
+#checkerCameraReader,
+#checkerCameraReader video,
+#scannerReader,
 #scannerReader video {
   width: 100%;
   height: 100%;
@@ -377,23 +482,22 @@
   gap: 0.6rem;
 }
 
-/* 5. ACTION SHEET 1-TAP (POSSEDUTI) */
 .quick-action-sheet {
-  max-width: 420px;
+  max-width: 440px;
 }
 
 .quick-steppers-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
-  margin: 1rem 0;
+  margin: 0 0 0.9rem;
 }
 
 .quick-step-box {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  padding: 0.75rem;
+  padding: 0.65rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -401,7 +505,7 @@
 }
 
 .quick-step-label {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: #94a3b8;
   font-weight: 600;
   text-transform: uppercase;
@@ -414,8 +518,8 @@
 }
 
 .quick-btn-round {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -430,7 +534,7 @@
 }
 
 .quick-step-value {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 800;
   color: #fff;
   min-width: 36px;
@@ -466,7 +570,10 @@
   color: #fff;
 }
 
-/* 6. SCAFFALE 3D */
+.quick-action-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
 .shelf-modal-card {
   max-width: 880px;
   width: 95vw;
@@ -517,7 +624,7 @@
   flex-shrink: 0;
   transform-origin: bottom center;
   transform: rotateY(-6deg) translateZ(0);
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, filter 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
   box-shadow:
     inset 3px 0 4px rgba(255, 255, 255, 0.24),
     inset -4px 0 7px rgba(0, 0, 0, 0.48),
@@ -528,36 +635,9 @@
   user-select: none;
 }
 
-.manga-spine::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(0, 0, 0, 0.22);
-  pointer-events: none;
-}
-
-.manga-spine::after {
-  content: '';
-  position: absolute;
-  right: 4px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.15);
-  pointer-events: none;
-}
-
 .manga-spine:hover {
   transform: translateY(-14px) rotateY(0deg) scale(1.04);
   z-index: 10;
-  box-shadow:
-    inset 3px 0 5px rgba(255, 255, 255, 0.32),
-    inset -4px 0 8px rgba(0, 0, 0, 0.45),
-    4px 0 0 #e7e5e4,
-    0 14px 24px rgba(0, 0, 0, 0.85);
 }
 
 .manga-spine.selected-spine {
@@ -572,9 +652,7 @@
   transform: rotate(180deg);
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -594,13 +672,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
 .spine-footer-tag {
   font-size: 0.56rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
   color: rgba(255, 255, 255, 0.82);
   background: rgba(0, 0, 0, 0.35);
   padding: 2px 5px;
@@ -610,27 +686,8 @@
 .manga-spine.missing-ghost {
   background: rgba(245, 158, 11, 0.05);
   border: 1.5px dashed rgba(245, 158, 11, 0.55);
-  box-shadow: inset 0 0 12px rgba(245, 158, 11, 0.08);
   transform: none;
-}
-
-.manga-spine.missing-ghost::before,
-.manga-spine.missing-ghost::after {
-  display: none;
-}
-
-.manga-spine.missing-ghost:hover {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: #fbbf24;
-  transform: translateY(-8px);
-}
-
-.manga-spine.missing-ghost.selected-spine {
-  background: rgba(245, 158, 11, 0.18);
-  border-color: #fbbf24;
-  outline: 2px solid #fbbf24;
-  outline-offset: 2px;
-  transform: translateY(-10px);
+  box-shadow: none;
 }
 
 .spine-ghost-label {
@@ -639,23 +696,6 @@
   font-size: 0.68rem;
   font-weight: 700;
   color: #fbbf24;
-  letter-spacing: 0.04em;
-}
-
-.manga-spine.in-acquisti-ghost {
-  background: rgba(56, 189, 248, 0.08);
-  border: 1.5px dashed rgba(56, 189, 248, 0.6);
-  box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.12);
-  transform: none;
-}
-
-.manga-spine.in-acquisti-ghost::before,
-.manga-spine.in-acquisti-ghost::after {
-  display: none;
-}
-
-.manga-spine.in-acquisti-ghost .spine-ghost-label {
-  color: #38bdf8;
 }
 
 .shelf-variant-separator {
@@ -667,19 +707,14 @@
 }
 
 .shelf-wood-base {
-  position: relative;
   height: 20px;
   background: linear-gradient(180deg, #6b3e26 0%, #4a2816 55%, #2d170b 100%);
   border-top: 2px solid #8c5334;
   border-bottom: 3px solid #1c0d06;
   border-radius: 3px 3px 6px 6px;
   margin-top: 2px;
-  box-shadow:
-    0 12px 24px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* PANNELLO AZIONI SINGOLO VOLUME NELLO SCAFFALE */
 .shelf-volume-inspector {
   margin-top: 1rem;
   background: #181b23;
@@ -721,18 +756,6 @@
   border: 1px solid rgba(34, 197, 94, 0.35);
 }
 
-.shelf-status-pill.acquisti {
-  background: rgba(56, 189, 248, 0.16);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-}
-
-.shelf-status-pill.missing {
-  background: rgba(245, 158, 11, 0.16);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-}
-
 .shelf-inspector-sub {
   font-size: 0.78rem;
   color: #94a3b8;
@@ -755,11 +778,6 @@
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.12s ease, opacity 0.15s ease;
-}
-
-.shelf-act-btn:active {
-  transform: scale(0.96);
 }
 
 .shelf-act-btn.add-owned {
@@ -768,20 +786,10 @@
   border-color: rgba(34, 197, 94, 0.4);
 }
 
-.shelf-act-btn.add-owned:hover {
-  background: #22c55e;
-  color: #0b1120;
-}
-
 .shelf-act-btn.add-acquisti {
   background: rgba(56, 189, 248, 0.18);
   color: #38bdf8;
   border-color: rgba(56, 189, 248, 0.4);
-}
-
-.shelf-act-btn.add-acquisti:hover {
-  background: #38bdf8;
-  color: #0b1120;
 }
 
 .shelf-act-btn.edit-vol {
@@ -790,22 +798,12 @@
   border-color: rgba(255, 255, 255, 0.15);
 }
 
-.shelf-act-btn.edit-vol:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-
 .shelf-act-btn.del-vol {
   background: rgba(239, 68, 68, 0.16);
   color: #f87171;
   border-color: rgba(239, 68, 68, 0.38);
 }
 
-.shelf-act-btn.del-vol:hover {
-  background: #ef4444;
-  color: #fff;
-}
-
-/* 7. STATISTICHE */
 .stats-modal-card {
   max-width: 540px;
 }
@@ -874,7 +872,6 @@
   margin-top: 0.2rem;
 }
 
-/* 8. IMPOSTAZIONI */
 .settings-menu-list {
   display: flex;
   flex-direction: column;
@@ -1014,40 +1011,31 @@
   border-radius: 50%;
 }
 
-/* 9. SCHERMATA LOGIN (AUTH OVERLAY) */
-.auth-overlay {
-  position: fixed;
-  inset: 0;
-  background: #0d0e12;
-  z-index: 100000;
+.export-checkbox-group {
   display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.account-info-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  justify-content: center;
-  padding: 1rem;
+  margin-top: 0.75rem;
 }
 
-.auth-card {
-  background: #14161d;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  width: 100%;
-  max-width: 380px;
-  padding: 1.5rem;
-}
-
-.auth-header {
-  margin-bottom: 1.25rem;
-}
-.auth-header h2 {
-  font-size: 1.25rem;
-  margin-bottom: 0.25rem;
-}
-.auth-header p {
+.account-info-label {
   font-size: 0.8rem;
   color: #94a3b8;
 }
-.auth-error-msg {
-  color: #f87171;
-  font-size: 0.78rem;
-  margin-top: 0.4rem;
+
+.account-info-val {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
 }
