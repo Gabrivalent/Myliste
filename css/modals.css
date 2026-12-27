@@ -36,6 +36,47 @@
   box-sizing: border-box;
 }
 
+.autocomplete-wrapper {
+  position: relative;
+}
+
+.autocomplete-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #14171f;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 185px;
+  overflow-y: auto;
+  z-index: 10050;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75);
+}
+
+.autocomplete-dropdown.open {
+  display: block;
+}
+
+.autocomplete-item {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.86rem;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.autocomplete-item:hover,
+.autocomplete-item.active {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+}
+
 .bento-quick-sheet {
   overflow: hidden;
   padding-top: 1.15rem;
