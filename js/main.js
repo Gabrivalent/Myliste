@@ -14,22 +14,14 @@ import {
   openCheckerModal,
   stopCheckerModal,
   resetCheckerPreview,
-  escapeHtml,
   getLastScanCategory,
   setLastScanCategory,
   searchCoverByTitle
 } from './scanner.js';
 
 import {
-  getCategoryColor,
   getTodayString,
-  getDateStatus,
-  getMonthYearTitle,
-  calculateMissingGaps,
-  cleanVolumeNumber,
-  formatDisplayTitle,
-  getCoverFallbackText,
-  renderRatingRingHtml
+  cleanVolumeNumber
 } from './ui.js';
 
 import {
@@ -62,13 +54,12 @@ import {
   handleDeletePossedutiPrompt
 } from './modals.js';
 
-const TRASH_SVG = `
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-    <line x1="10" y1="11" x2="10" y2="17"></line>
-    <line x1="14" y1="11" x2="14" y2="17"></line>
-  </svg>
-`;
+import {
+  initListRenderer,
+  renderList,
+  updateFilterBarChips,
+  closeGroupModal
+} from './render/list.js';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -83,28 +74,18 @@ window.addEventListener('online', async () => {
   renderList();
 });
 
-const contentList = document.getElementById('contentList');
 const categoryFilter = document.getElementById('categoryFilter');
 const mobileCategoryFilter = document.getElementById('mobileCategoryFilter');
 const setTabs = document.getElementById('setTabs');
-const timeFilterRow = document.getElementById('timeFilterRow');
 const toggleSortBtn = document.getElementById('toggleSortBtn');
 const sortIndicatorText = document.getElementById('sortIndicatorText');
 const autoFetchCoversBtn = document.getElementById('autoFetchCoversBtn');
 
-const groupModalBackdrop = document.getElementById('groupModalBackdrop');
-const closeGroupModalBtn = document.getElementById('closeGroupModalBtn');
-const groupModalTopBar = document.getElementById('groupModalTopBar');
-const groupModalTitle = document.getElementById('groupModalTitle');
-const groupChildrenList = document.getElementById('groupChildrenList');
-
 const seriesSearchInput = document.getElementById('seriesSearchInput');
 const clearSearchBtn = document.getElementById('clearSearchBtn');
 
-const purchasedSection = document.getElementById('purchasedSection');
 const purchasedList = document.getElementById('purchasedList');
 const togglePurchasedBtn = document.getElementById('togglePurchasedBtn');
-const purchasedCount = document.getElementById('purchasedCount');
 const chevronIcon = document.getElementById('chevronIcon');
 
 const undoToast = document.getElementById('undoToast');
@@ -136,23 +117,7 @@ const loginSubmitBtn = document.getElementById('loginSubmitBtn');
 const authErrorMsg = document.getElementById('authErrorMsg');
 const logoutBtn = document.getElementById('logoutBtn');
 
-let alphabetRailElement = null;
 let isBatchFetchingCovers = false;
-
-if (closeGroupModalBtn && groupModalBackdrop) {
-  closeGroupModalBtn.addEventListener('click', () => groupModalBackdrop.classList.remove('active'));
-  groupModalBackdrop.addEventListener('click', (e) => {
-    if (e.target === groupModalBackdrop) groupModalBackdrop.classList.remove('active');
-  });
-}
-
-function hexToRgba(hex, alpha = 0.16) {
-  const clean = String(hex || '#38bdf8').replace('#', '');
-  const r = parseInt(clean.substring(0, 2), 16) || 56;
-  const g = parseInt(clean.substring(2, 4), 16) || 189;
-  const b = parseInt(clean.substring(4, 6), 16) || 248;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
 
 if (toggleSidebarBtn && twitchSidebar) {
   toggleSidebarBtn.addEventListener('click', () => {
@@ -193,30 +158,25 @@ function handleCategorySelectChange(newVal) {
   renderList();
 }
 
-if (categoryFilter) {
-  categoryFilter.addEventListener('change', (e) => handleCategorySelectChange(e.target.value));
+if (categoryFilter) categoryFilter.addEventListener('change', (e) => handleCategorySelectChange(e.target.value));
+if (mobileCategoryFilter) mobileCategoryFilter.addEventListener('change', (e) => handleCategorySelectChange(e.target.value));
+
+if (toggleSortBtn) {
+  toggleSortBtn.addEventListener('click', () => {
+    let mode = getCurrentSortMode();
+    if (state.activeSet === 'Posseduti') {
+      const order = ['name', 'number', 'rating_desc', 'rating_asc'];
+      mode = order[(order.indexOf(mode) + 1) % order.length];
+    } else {
+      if (mode === 'date') mode = 'name';
+      else if (mode === 'name') mode = 'number';
+      else mode = 'date';
+    }
+    setCurrentSortMode(mode);
+    sortIndicatorText.textContent = SORT_LABELS[mode] || 'Per Data';
+    renderList();
+  });
 }
-
-if (mobileCategoryFilter) {
-  mobileCategoryFilter.addEventListener('change', (e) => handleCategorySelectChange(e.target.value));
-}
-
-toggleSortBtn.addEventListener('click', () => {
-  let mode = getCurrentSortMode();
-  if (state.activeSet === 'Posseduti') {
-    const order = ['name', 'number', 'rating_desc', 'rating_asc'];
-    const idx = order.indexOf(mode);
-    mode = order[(idx + 1) % order.length];
-  } else {
-    if (mode === 'date') mode = 'name';
-    else if (mode === 'name') mode = 'number';
-    else mode = 'date';
-  }
-
-  setCurrentSortMode(mode);
-  sortIndicatorText.textContent = SORT_LABELS[mode] || 'Per Data';
-  renderList();
-});
 
 if (autoFetchCoversBtn) {
   autoFetchCoversBtn.addEventListener('click', async () => {
@@ -256,7 +216,7 @@ if (autoFetchCoversBtn) {
         saveData();
         renderList();
       }
-      await new Promise(r => setTimeout(r, 380));
+      await new Promise(r => setTimeout(r, 450));
     }
 
     isBatchFetchingCovers = false;
@@ -264,861 +224,54 @@ if (autoFetchCoversBtn) {
   });
 }
 
-setTabs.addEventListener('click', (e) => {
-  const btn = e.target.closest('.nav-item-btn');
-  if (!btn || !btn.dataset.set) return;
+if (setTabs) {
+  setTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.nav-item-btn');
+    if (!btn || !btn.dataset.set) return;
 
-  document.querySelectorAll('#setTabs .nav-item-btn').forEach(b => {
-    b.classList.remove('active');
-    b.setAttribute('aria-selected', 'false');
-  });
-
-  btn.classList.add('active');
-  btn.setAttribute('aria-selected', 'true');
-  state.activeSet = btn.dataset.set;
-  state.activeTimeFilter = 'all';
-  localStorage.setItem('pref_set', state.activeSet);
-  localStorage.setItem('pref_time_filter', 'all');
-
-  sortIndicatorText.textContent = SORT_LABELS[getCurrentSortMode()] || 'Per Data';
-  updateFilterBarChips();
-  renderList();
-});
-
-export function updateFilterBarChips() {
-  if (state.activeSet === 'Acquisti') {
-    timeFilterRow.style.display = 'flex';
-    timeFilterRow.innerHTML = `
-      <button class="time-chip ${state.activeTimeFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">Tutti</button>
-      <button class="time-chip ${state.activeTimeFilter === 'today' ? 'active' : ''}" data-filter="today" type="button">Oggi</button>
-      <button class="time-chip ${state.activeTimeFilter === 'week' ? 'active' : ''}" data-filter="week" type="button">Questa Settimana</button>
-      <button class="time-chip ${state.activeTimeFilter === 'month' ? 'active' : ''}" data-filter="month" type="button">Questo Mese</button>
-      <button class="time-chip ${state.activeTimeFilter === 'nodate' ? 'active' : ''}" data-filter="nodate" type="button">Senza Data</button>
-    `;
-  } else if (state.activeSet === 'Posseduti') {
-    timeFilterRow.style.display = 'flex';
-    timeFilterRow.innerHTML = `
-      <button class="time-chip ${state.activeTimeFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">Tutti</button>
-      <button class="time-chip ${state.activeTimeFilter === 'scored' ? 'active' : ''}" data-filter="scored" type="button">Valutati</button>
-      <button class="time-chip ${state.activeTimeFilter === 'unplayed' ? 'active' : ''}" data-filter="unplayed" type="button">Da iniziare</button>
-      <button class="time-chip ${state.activeTimeFilter === 'completed' ? 'active' : ''}" data-filter="completed" type="button">Completati</button>
-      <button class="time-chip ${state.activeTimeFilter === 'unread' ? 'active' : ''}" data-filter="unread" type="button">In corso</button>
-    `;
-  } else if (state.activeSet === 'Liste') {
-    timeFilterRow.style.display = 'flex';
-    timeFilterRow.innerHTML = `
-      <button class="time-chip ${state.activeTimeFilter === 'all' ? 'active' : ''}" data-filter="all" type="button">Tutti</button>
-      <button class="time-chip ${state.activeTimeFilter === 'hasnum' ? 'active' : ''}" data-filter="hasnum" type="button">Con Numero #</button>
-      <button class="time-chip ${state.activeTimeFilter === 'nonum' ? 'active' : ''}" data-filter="nonum" type="button">Generici</button>
-    `;
-  } else {
-    timeFilterRow.style.display = 'none';
-  }
-
-  timeFilterRow.querySelectorAll('.time-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      timeFilterRow.querySelectorAll('.time-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      state.activeTimeFilter = chip.dataset.filter;
-      localStorage.setItem('pref_time_filter', state.activeTimeFilter);
-      renderList();
-    });
-  });
-}
-
-seriesSearchInput.addEventListener('input', (e) => {
-  state.searchSeriesQuery = e.target.value.trim().toLowerCase();
-  clearSearchBtn.style.display = state.searchSeriesQuery ? 'flex' : 'none';
-  renderList();
-});
-
-clearSearchBtn.addEventListener('click', () => {
-  seriesSearchInput.value = '';
-  state.searchSeriesQuery = '';
-  clearSearchBtn.style.display = 'none';
-  renderList();
-});
-
-togglePurchasedBtn.addEventListener('click', () => {
-  state.isPurchasedSectionOpen = !state.isPurchasedSectionOpen;
-  localStorage.setItem('pref_purchased_open', state.isPurchasedSectionOpen);
-  purchasedList.classList.toggle('open', state.isPurchasedSectionOpen);
-  chevronIcon.classList.toggle('open', state.isPurchasedSectionOpen);
-  togglePurchasedBtn.setAttribute('aria-expanded', String(state.isPurchasedSectionOpen));
-});
-
-function matchesActiveFilter(item) {
-  if (state.activeTimeFilter === 'all') return true;
-
-  if (state.activeSet === 'Acquisti') {
-    if (state.activeTimeFilter === 'nodate') return !item.date;
-    if (!item.date) return false;
-
-    const todayStr = getTodayString();
-    const [ty, tm, td] = todayStr.split('-').map(Number);
-    const today = new Date(ty, tm - 1, td);
-    today.setHours(0, 0, 0, 0);
-
-    const [iy, im, id] = item.date.split('-').map(Number);
-    const itemDateObj = new Date(iy, im - 1, id);
-    itemDateObj.setHours(0, 0, 0, 0);
-
-    if (state.activeTimeFilter === 'today') return item.date === todayStr;
-    if (state.activeTimeFilter === 'month') return item.date.slice(0, 7) === todayStr.slice(0, 7);
-    if (state.activeTimeFilter === 'week') {
-      const currentDayOfWeek = today.getDay();
-      const distanceToMonday = (currentDayOfWeek + 6) % 7;
-      const monday = new Date(today);
-      monday.setDate(today.getDate() - distanceToMonday);
-      monday.setHours(0, 0, 0, 0);
-
-      const sunday = new Date(monday);
-      sunday.setDate(monday.getDate() + 6);
-      sunday.setHours(23, 59, 59, 999);
-
-      return itemDateObj >= monday && itemDateObj <= sunday;
-    }
-  } else if (state.activeSet === 'Posseduti') {
-    if (state.activeTimeFilter === 'scored') return !item.unplayed && item.rating !== null && item.rating !== undefined;
-    if (state.activeTimeFilter === 'unplayed') return Boolean(item.unplayed);
-    if (state.activeTimeFilter === 'completed') return Boolean(item.completed || item.isRead);
-    if (state.activeTimeFilter === 'unread') return !item.completed && !item.isRead && !item.unplayed;
-  } else if (state.activeSet === 'Liste') {
-    const hasNum = cleanVolumeNumber(item.number) !== '';
-    if (state.activeTimeFilter === 'hasnum') return hasNum;
-    if (state.activeTimeFilter === 'nonum') return !hasNum;
-  }
-
-  return true;
-}
-
-function sortItems(itemsArray) {
-  const currentSortMode = getCurrentSortMode();
-
-  return [...itemsArray].sort((a, b) => {
-    if (currentSortMode === 'name') {
-      return a.title.localeCompare(b.title);
-    } else if (currentSortMode === 'rating_desc') {
-      const scoreA = (a.unplayed || a.rating === null || a.rating === undefined) ? -1 : Number(a.rating);
-      const scoreB = (b.unplayed || b.rating === null || b.rating === undefined) ? -1 : Number(b.rating);
-      return scoreB - scoreA;
-    } else if (currentSortMode === 'rating_asc') {
-      const scoreA = (a.unplayed || a.rating === null || a.rating === undefined) ? 999 : Number(a.rating);
-      const scoreB = (b.unplayed || b.rating === null || b.rating === undefined) ? 999 : Number(b.rating);
-      return scoreA - scoreB;
-    } else if (currentSortMode === 'number') {
-      const numA = parseInt(cleanVolumeNumber(a.number), 10) || 0;
-      const numB = parseInt(cleanVolumeNumber(b.number), 10) || 0;
-      return numA - numB;
-    } else {
-      if (!a.date && !b.date) return 0;
-      if (!a.date) return 1;
-      if (!b.date) return -1;
-      return a.date.localeCompare(b.date);
-    }
-  });
-}
-
-function createSectionDivider(label) {
-  const div = document.createElement('div');
-  div.className = 'section-group-divider';
-  div.id = `group_section_${encodeURIComponent(label)}`;
-  div.innerHTML = `
-    <span class="section-group-badge">${escapeHtml(label)}</span>
-    <span class="section-group-line"></span>
-  `;
-  return div;
-}
-
-function getGroupKeyForCard(item, sortMode) {
-  if (sortMode === 'name') {
-    const firstChar = (item.title || '').trim().charAt(0).toUpperCase();
-    if (/[0-9]/.test(firstChar)) return '0 - 9';
-    if (/[A-Z]/.test(firstChar)) return firstChar;
-    return '#';
-  }
-
-  if (sortMode === 'rating_desc' || sortMode === 'rating_asc') {
-    const ref = item.representativeItem || item;
-    if (ref.unplayed || ref.rating === null || ref.rating === undefined) return 'Da iniziare';
-    const score = Number(ref.rating);
-    if (score >= 90) return '90 - 100';
-    if (score >= 80) return '80 - 89';
-    if (score >= 70) return '70 - 79';
-    if (score >= 50) return '50 - 69';
-    return 'Sotto 50';
-  }
-
-  if (sortMode === 'number') {
-    const num = parseInt(cleanVolumeNumber(item.number || item.maxNumber || ''), 10);
-    if (isNaN(num) || num <= 0) return 'Singolo / Altro';
-    if (num <= 10) return '#1 - 10';
-    if (num <= 25) return '#11 - 25';
-    if (num <= 50) return '#26 - 50';
-    return '#51+';
-  }
-
-  if (sortMode === 'date') {
-    if (!item.date) return 'Senza Data';
-    return getMonthYearTitle(item.date);
-  }
-
-  return '';
-}
-
-function updateAlphabetRail(presentGroups) {
-  if (alphabetRailElement) {
-    alphabetRailElement.remove();
-    alphabetRailElement = null;
-  }
-
-  const isNameSort = getCurrentSortMode() === 'name';
-  if (!isNameSort || !presentGroups || presentGroups.length <= 2) return;
-
-  const rail = document.createElement('div');
-  rail.className = 'alphabet-jump-rail';
-
-  presentGroups.forEach(grp => {
-    const letterBtn = document.createElement('div');
-    letterBtn.className = 'alphabet-jump-letter';
-    letterBtn.textContent = grp === '0 - 9' ? '#' : grp;
-    letterBtn.title = `Salta a ${grp}`;
-
-    letterBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const targetEl = document.getElementById(`group_section_${encodeURIComponent(grp)}`);
-      if (targetEl) {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+    document.querySelectorAll('#setTabs .nav-item-btn').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
     });
 
-    rail.appendChild(letterBtn);
-  });
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    state.activeSet = btn.dataset.set;
+    state.activeTimeFilter = 'all';
+    localStorage.setItem('pref_set', state.activeSet);
+    localStorage.setItem('pref_time_filter', 'all');
 
-  document.body.appendChild(rail);
-  alphabetRailElement = rail;
+    sortIndicatorText.textContent = SORT_LABELS[getCurrentSortMode()] || 'Per Data';
+    updateFilterBarChips();
+    renderList();
+  });
 }
 
-function buildCoverHtml(item) {
-  if (item.coverUrl) {
-    return `<div class="bento-cover"><img src="${escapeHtml(item.coverUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" onerror="this.parentElement.innerHTML='<span class=\\'bento-cover-fallback\\'>${escapeHtml(getCoverFallbackText(item))}</span>';"></div>`;
-  }
-  return `<div class="bento-cover"><span class="bento-cover-fallback">${escapeHtml(getCoverFallbackText(item))}</span></div>`;
+if (seriesSearchInput) {
+  seriesSearchInput.addEventListener('input', (e) => {
+    state.searchSeriesQuery = e.target.value.trim().toLowerCase();
+    clearSearchBtn.style.display = state.searchSeriesQuery ? 'flex' : 'none';
+    renderList();
+  });
 }
 
-function buildWatermarkText(item, maxNumberOverride = null) {
-  const raw = maxNumberOverride !== null ? cleanVolumeNumber(maxNumberOverride) : cleanVolumeNumber(item.number);
-  if (!raw) return '';
-  if (/^\d+$/.test(raw)) return `#${raw}`;
-  return raw.toUpperCase();
+if (clearSearchBtn) {
+  clearSearchBtn.addEventListener('click', () => {
+    seriesSearchInput.value = '';
+    state.searchSeriesQuery = '';
+    clearSearchBtn.style.display = 'none';
+    renderList();
+  });
 }
 
-function buildStatusPillsHtml(item, extraOptions = {}) {
-  const pills = [];
-
-  if (item.completed || item.isRead) {
-    pills.push(`<span class="bento-pill status-done">Completato</span>`);
-  } else if (item.unplayed) {
-    pills.push(`<span class="bento-pill status-pending">Da iniziare</span>`);
-  } else {
-    pills.push(`<span class="bento-pill status-progress">In corso</span>`);
-  }
-
-  if (item.readingChapter) {
-    pills.push(`<span class="bento-pill">Cap. ${escapeHtml(item.readingChapter)}</span>`);
-  } else if (extraOptions.hasMissingGaps) {
-    pills.push(`<span class="bento-pill gap-warn">Mancano vol.</span>`);
-  }
-
-  return pills.slice(0, 2).join('');
-}
-
-export function renderList() {
-  contentList.innerHTML = '';
-  purchasedList.innerHTML = '';
-
-  let filtered = [];
-  if (state.activeSet === 'Posseduti') {
-    filtered = appData.items.filter(item => item.set === 'Posseduti' || item.set === 'Voti');
-  } else {
-    filtered = appData.items.filter(item => item.set === state.activeSet);
-  }
-
-  if (state.activeCategory !== 'Tutte' && state.activeCategory !== 'Generale') {
-    filtered = filtered.filter(item => item.category === state.activeCategory);
-  }
-
-  if (state.searchSeriesQuery) {
-    filtered = filtered.filter(item =>
-      item.title.toLowerCase().includes(state.searchSeriesQuery) ||
-      (item.groupName && item.groupName.toLowerCase().includes(state.searchSeriesQuery))
-    );
-  }
-
-  if (state.activeSet === 'Acquisti') {
-    renderPurchasesLayout(filtered);
-  } else if (state.activeSet === 'Posseduti') {
-    renderPossedutiAggregatedLayout(filtered);
-  } else {
-    purchasedSection.style.display = 'none';
-    renderStandardLayout(filtered);
-  }
-}
-
-function renderPurchasesLayout(items) {
-  const timeFiltered = items.filter(matchesActiveFilter);
-  const activeItems = timeFiltered.filter(i => !i.purchased);
-  const purchasedItems = timeFiltered.filter(i => i.purchased);
-
-  if (purchasedItems.length > 0) {
-    purchasedSection.style.display = 'block';
-    purchasedCount.textContent = purchasedItems.length;
-    const purchasedFrag = document.createDocumentFragment();
-    sortItems(purchasedItems).forEach(item => {
-      purchasedFrag.appendChild(createItemCard(item, true));
-    });
-    purchasedList.appendChild(purchasedFrag);
-  } else {
-    purchasedSection.style.display = 'none';
-  }
-
-  if (activeItems.length === 0 && purchasedItems.length === 0) {
-    updateAlphabetRail([]);
-    if (state.searchSeriesQuery) {
-      contentList.innerHTML = `
-        <div class="empty-state-box">
-          <span>Nessun elemento trovato per "${escapeHtml(state.searchSeriesQuery)}".</span>
-          <button type="button" class="quick-add-search-btn" id="quickAddSearchedBtn">
-            + Aggiungi "${escapeHtml(state.searchSeriesQuery)}" agli Acquisti
-          </button>
-        </div>
-      `;
-      document.getElementById('quickAddSearchedBtn').addEventListener('click', () => {
-        openCreateModalWithTitle(state.searchSeriesQuery);
-      });
-    } else {
-      contentList.innerHTML = `<div class="empty-state-box">Nessun elemento presente con questi filtri.</div>`;
-    }
-    return;
-  }
-
-  const sortedActive = sortItems(activeItems);
-  const currentMode = getCurrentSortMode();
-  let currentGroup = null;
-  const groupsList = [];
-  const fragment = document.createDocumentFragment();
-
-  sortedActive.forEach(item => {
-    const groupKey = getGroupKeyForCard(item, currentMode);
-    if (groupKey && groupKey !== currentGroup) {
-      currentGroup = groupKey;
-      groupsList.push(currentGroup);
-      fragment.appendChild(createSectionDivider(currentGroup));
-    }
-    fragment.appendChild(createItemCard(item, false));
+if (togglePurchasedBtn) {
+  togglePurchasedBtn.addEventListener('click', () => {
+    state.isPurchasedSectionOpen = !state.isPurchasedSectionOpen;
+    localStorage.setItem('pref_purchased_open', state.isPurchasedSectionOpen);
+    purchasedList.classList.toggle('open', state.isPurchasedSectionOpen);
+    chevronIcon.classList.toggle('open', state.isPurchasedSectionOpen);
+    togglePurchasedBtn.setAttribute('aria-expanded', String(state.isPurchasedSectionOpen));
   });
-
-  contentList.appendChild(fragment);
-  updateAlphabetRail(groupsList);
-}
-
-function renderPossedutiAggregatedLayout(items) {
-  purchasedSection.style.display = 'none';
-  const filtered = items.filter(matchesActiveFilter);
-
-  if (filtered.length === 0) {
-    updateAlphabetRail([]);
-    contentList.innerHTML = `<div class="empty-state-box">Nessun elemento posseduto con questi filtri.</div>`;
-    return;
-  }
-
-  const currentMode = getCurrentSortMode();
-  const seriesMap = new Map();
-
-  filtered.forEach(item => {
-    const key = `${item.title.trim().toLowerCase()}|||${(item.category || 'Generale').trim().toLowerCase()}`;
-    if (!seriesMap.has(key)) {
-      seriesMap.set(key, []);
-    }
-    seriesMap.get(key).push(item);
-  });
-
-  const aggregatedSeriesList = [];
-
-  seriesMap.forEach((vols) => {
-    const regularVols = vols.filter(v => !v.isVariant);
-    regularVols.sort((a, b) => (parseInt(cleanVolumeNumber(a.number), 10) || 0) - (parseInt(cleanVolumeNumber(b.number), 10) || 0));
-
-    const ratedItem = vols.find(v => v.rating !== null && v.rating !== undefined && !v.unplayed);
-    const highestVolItem = regularVols.length > 0 ? regularVols[regularVols.length - 1] : vols[0];
-
-    if (ratedItem && (highestVolItem.rating === null || highestVolItem.rating === undefined)) {
-      highestVolItem.rating = ratedItem.rating;
-      highestVolItem.unplayed = false;
-    }
-
-    const coverItem = vols.find(v => v.coverUrl);
-    if (coverItem && !highestVolItem.coverUrl) {
-      highestVolItem.coverUrl = coverItem.coverUrl;
-    }
-
-    const groupItem = vols.find(v => v.groupName && v.groupName.trim());
-    const resolvedGroupName = groupItem ? groupItem.groupName.trim() : '';
-
-    const missingGaps = calculateMissingGaps(regularVols);
-    const maxNumClean = cleanVolumeNumber(highestVolItem.number);
-
-    aggregatedSeriesList.push({
-      representativeItem: highestVolItem,
-      title: highestVolItem.title,
-      groupName: resolvedGroupName,
-      maxNumber: maxNumClean,
-      allVolumes: vols,
-      regularVolumes: regularVols,
-      regularCount: regularVols.length,
-      hasMissingGaps: missingGaps.length > 0
-    });
-  });
-
-  /* ===== ACCORPAMENTO MATRIOSCA PER GRUPPO / SAGA ===== */
-  const displayEntries = [];
-  const sagaMap = new Map();
-
-  aggregatedSeriesList.forEach(series => {
-    if (series.groupName) {
-      const gKey = `${series.groupName.toLowerCase()}|||${(series.representativeItem.category || 'Generale').toLowerCase()}`;
-      if (!sagaMap.has(gKey)) {
-        sagaMap.set(gKey, {
-          isGroup: true,
-          title: series.groupName,
-          category: series.representativeItem.category || 'Generale',
-          children: []
-        });
-      }
-      sagaMap.get(gKey).children.push(series);
-    } else {
-      displayEntries.push({ isGroup: false, title: series.title, series });
-    }
-  });
-
-  sagaMap.forEach(saga => {
-    if (saga.children.length === 1) {
-      displayEntries.push({ isGroup: false, title: saga.children[0].title, series: saga.children[0] });
-    } else {
-      const scores = saga.children
-        .map(c => c.representativeItem)
-        .filter(i => !i.unplayed && i.rating !== null && i.rating !== undefined)
-        .map(i => Number(i.rating));
-      const avgRating = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-      const firstCover = saga.children.find(c => c.representativeItem.coverUrl)?.representativeItem.coverUrl || '';
-      saga.representativeItem = {
-        title: saga.title,
-        category: saga.category,
-        coverUrl: firstCover,
-        rating: avgRating,
-        unplayed: avgRating === null
-      };
-      displayEntries.push(saga);
-    }
-  });
-
-  displayEntries.sort((a, b) => {
-    if (currentMode === 'name') {
-      return a.title.localeCompare(b.title);
-    }
-    const refA = a.isGroup ? a.representativeItem : a.series.representativeItem;
-    const refB = b.isGroup ? b.representativeItem : b.series.representativeItem;
-    if (currentMode === 'rating_desc') {
-      const sA = (refA.unplayed || refA.rating === null || refA.rating === undefined) ? -1 : Number(refA.rating);
-      const sB = (refB.unplayed || refB.rating === null || refB.rating === undefined) ? -1 : Number(refB.rating);
-      return sB - sA;
-    }
-    if (currentMode === 'rating_asc') {
-      const sA = (refA.unplayed || refA.rating === null || refA.rating === undefined) ? 999 : Number(refA.rating);
-      const sB = (refB.unplayed || refB.rating === null || refB.rating === undefined) ? 999 : Number(refB.rating);
-      return sA - sB;
-    }
-    const maxA = a.isGroup ? 0 : (parseInt(a.series.maxNumber, 10) || 0);
-    const maxB = b.isGroup ? 0 : (parseInt(b.series.maxNumber, 10) || 0);
-    return maxB - maxA;
-  });
-
-  let currentGroup = null;
-  const groupsList = [];
-  const fragment = document.createDocumentFragment();
-
-  displayEntries.forEach(entry => {
-    const groupKey = getGroupKeyForCard(entry.isGroup ? entry : entry.series, currentMode);
-    if (groupKey && groupKey !== currentGroup) {
-      currentGroup = groupKey;
-      groupsList.push(currentGroup);
-      fragment.appendChild(createSectionDivider(currentGroup));
-    }
-    if (entry.isGroup) {
-      fragment.appendChild(createGroupSagaCard(entry));
-    } else {
-      fragment.appendChild(createPossedutiAggregatedCard(entry.series));
-    }
-  });
-
-  contentList.appendChild(fragment);
-  updateAlphabetRail(groupsList);
-}
-
-function createGroupSagaCard(saga) {
-  const card = document.createElement('div');
-  const catColor = getCategoryColor(saga.category || 'Generale');
-  card.className = 'item-card bento-card';
-  card.style.setProperty('--cat-accent', catColor);
-  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
-
-  const ringHtml = renderRatingRingHtml(saga.representativeItem.rating, saga.representativeItem.unplayed);
-  const subTitles = saga.children.map(c => c.title).join(' · ');
-
-  card.innerHTML = `
-    ${buildCoverHtml(saga.representativeItem)}
-    <div class="bento-body">
-      <div class="bento-title">${escapeHtml(saga.title)}</div>
-      <div class="bento-status-row">
-        <span class="bento-pill status-progress">${saga.children.length} serie</span>
-      </div>
-      <div class="bento-comment">${escapeHtml(subTitles)}</div>
-    </div>
-    <div class="bento-right">
-      ${ringHtml}
-    </div>
-    <span class="bento-watermark">×${saga.children.length}</span>
-  `;
-
-  card.addEventListener('click', () => {
-    openGroupModal(saga);
-  });
-
-  return card;
-}
-
-function openGroupModal(saga) {
-  if (!groupModalBackdrop || !groupChildrenList) return;
-  const catColor = getCategoryColor(saga.category || 'Generale');
-  if (groupModalTopBar) groupModalTopBar.style.background = catColor;
-  if (groupModalTitle) groupModalTitle.textContent = saga.title;
-
-  groupChildrenList.innerHTML = '';
-  saga.children.forEach(series => {
-    const childCard = createPossedutiAggregatedCard(series);
-    childCard.addEventListener('click', () => {
-      groupModalBackdrop.classList.remove('active');
-    }, { capture: true });
-    groupChildrenList.appendChild(childCard);
-  });
-
-  groupModalBackdrop.classList.add('active');
-}
-
-function createPossedutiAggregatedCard(series) {
-  const item = series.representativeItem;
-  const card = document.createElement('div');
-  card.dataset.id = item.id;
-  const catColor = getCategoryColor(item.category || 'Generale');
-
-  card.className = 'item-card bento-card';
-  card.style.setProperty('--cat-accent', catColor);
-  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
-
-  const watermarkText = buildWatermarkText(item, series.maxNumber);
-  const statusPillsHtml = buildStatusPillsHtml(item, { hasMissingGaps: series.hasMissingGaps });
-  const commentHtml = item.privateComment ? `<div class="bento-comment">${escapeHtml(item.privateComment)}</div>` : '';
-  const ringHtml = renderRatingRingHtml(item.rating, item.unplayed);
-
-  card.innerHTML = `
-    ${buildCoverHtml(item)}
-    <div class="bento-body">
-      <div class="bento-title">${escapeHtml(item.title)}</div>
-      <div class="bento-status-row">
-        ${statusPillsHtml}
-      </div>
-      ${commentHtml}
-    </div>
-    <div class="bento-right">
-      ${ringHtml}
-      <div class="bento-hover-actions">
-        ${series.maxNumber ? `<button type="button" class="quick-plus-btn" title="Aggiungi volume successivo">+1</button>` : ''}
-        <button type="button" class="icon-btn delete-card-btn" title="Elimina" aria-label="Elimina">
-          ${TRASH_SVG}
-        </button>
-      </div>
-    </div>
-    ${watermarkText ? `<span class="bento-watermark">${escapeHtml(watermarkText)}</span>` : ''}
-  `;
-
-  const plusBtn = card.querySelector('.quick-plus-btn');
-  if (plusBtn) {
-    plusBtn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      await createDirectNextOwnedVolume(series);
-    });
-  }
-
-  const delBtn = card.querySelector('.delete-card-btn');
-  if (delBtn) {
-    delBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handleDeletePossedutiPrompt(series);
-    });
-  }
-
-  card.addEventListener('click', () => {
-    openQuickActionSheet(series);
-  });
-
-  return card;
-}
-
-async function createDirectNextOwnedVolume(series) {
-  const currentMax = parseInt(series.maxNumber, 10);
-  const nextNumber = isNaN(currentMax) ? 1 : currentMax + 1;
-  const item = series.representativeItem;
-
-  const newItem = {
-    id: generateUniqueId(),
-    title: item.title,
-    groupName: item.groupName || '',
-    set: 'Posseduti',
-    category: item.category || 'Generale',
-    date: null,
-    number: String(nextNumber),
-    isbn: null,
-    coverUrl: item.coverUrl || '',
-    rating: null,
-    unplayed: false,
-    purchased: true,
-    completed: false,
-    isRead: false,
-    isVariant: false,
-    missingGapNotice: null,
-    readingChapter: item.readingChapter || '',
-    privateComment: '',
-    createdAt: new Date().toISOString()
-  };
-
-  appData.items.unshift(newItem);
-  pushHistoryAction({ type: 'INSERT', data: { ...newItem } });
-  saveData();
-  await syncItemToSupabase(newItem, saveData);
-
-  renderList();
-  showToastNotice(`Aggiunto "${newItem.title} #${nextNumber}" a Posseduti!`);
-}
-
-function createItemCard(item, isCompact) {
-  const card = document.createElement('div');
-  card.dataset.id = item.id;
-  const catName = escapeHtml(item.category || 'Generale');
-  const catColor = getCategoryColor(item.category || 'Generale');
-  const dateInfo = getDateStatus(item.date);
-  const cleanNum = cleanVolumeNumber(item.number);
-
-  if (item.set === 'Acquisti') {
-    const isVariant = Boolean(item.isVariant || (item.number && String(item.number).toLowerCase().includes('variant')));
-    const statusClass = dateInfo.colorClass || '';
-    const compactClass = isCompact ? 'compact-purchased' : '';
-    card.className = `item-card ${statusClass} ${compactClass}`;
-
-    const checkHtml = `
-      <button type="button" class="check-btn ${item.purchased ? 'checked' : ''}" aria-label="${item.purchased ? 'Segna da comprare' : 'Segna come acquistato'}">
-        <div class="custom-checkbox">
-          <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-            <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
-          </svg>
-        </div>
-      </button>
-    `;
-
-    let dateBadgeHtml = '';
-    if (item.date) {
-      const badgeClass = dateInfo.badgeType === 'today' ? 'badge-today' :
-                         dateInfo.badgeType === 'countdown' ? 'badge-countdown' : '';
-      dateBadgeHtml = `<span class="date-badge ${badgeClass}">${escapeHtml(dateInfo.badgeText)}</span>`;
-    }
-
-    const plusNextHtml = (cleanNum && !isNaN(parseInt(cleanNum, 10)) && !item.completed)
-      ? `<button type="button" class="quick-plus-btn" title="Aggiungi il volume successivo">+1</button>`
-      : '';
-
-    const mainValueHtml = cleanNum ? `<span class="item-num">#${escapeHtml(cleanNum)}</span>` : '';
-    const completedHtml = item.completed ? `<span class="completed-badge">Fine</span>` : '';
-    const foilBadgeHtml = isVariant ? `<span class="foil-sparkle-badge">★ Variant</span>` : '';
-
-    card.innerHTML = `
-      <div class="card-left-section">
-        ${checkHtml}
-        <div class="item-main-details">
-          <div class="item-tags-row">
-            <span class="item-tag-inline" style="color: ${catColor};">${catName}</span>
-            ${completedHtml}
-            ${foilBadgeHtml}
-          </div>
-          <span class="item-name">${escapeHtml(item.title)}</span>
-        </div>
-      </div>
-
-      <div class="card-right-section">
-        ${dateBadgeHtml}
-        ${plusNextHtml}
-        ${mainValueHtml}
-        <button type="button" class="icon-btn delete-card-btn" title="Elimina volume" aria-label="Elimina volume">
-          ${TRASH_SVG}
-        </button>
-      </div>
-    `;
-
-    card.querySelector('.check-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      const prev = { ...item };
-      item.purchased = !item.purchased;
-
-      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
-      saveData();
-      syncItemToSupabase(item, saveData);
-
-      if (item.purchased) {
-        syncPurchasedWithPosseduti(item);
-      } else {
-        rollbackPurchasedFromPosseduti(item);
-      }
-
-      renderList();
-    });
-
-    const plusBtn = card.querySelector('.quick-plus-btn');
-    if (plusBtn) {
-      plusBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const nextNum = (parseInt(cleanNum, 10) || 0) + 1;
-        const newItem = {
-          id: generateUniqueId(),
-          title: item.title,
-          groupName: item.groupName || '',
-          set: 'Acquisti',
-          category: item.category || 'Generale',
-          date: null,
-          number: String(nextNum),
-          isbn: null,
-          coverUrl: item.coverUrl || '',
-          rating: null,
-          unplayed: false,
-          purchased: false,
-          completed: false,
-          isRead: false,
-          isVariant: false,
-          missingGapNotice: null,
-          readingChapter: '',
-          privateComment: '',
-          createdAt: new Date().toISOString()
-        };
-        appData.items.unshift(newItem);
-        pushHistoryAction({ type: 'INSERT', data: { ...newItem } });
-        saveData();
-        await syncItemToSupabase(newItem, saveData);
-        renderList();
-        showToastNotice(`"${newItem.title} #${nextNum}" aggiunto agli Acquisti!`);
-      });
-    }
-
-    const delBtn = card.querySelector('.delete-card-btn');
-    if (delBtn) {
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const displayTitle = formatDisplayTitle(item);
-        if (confirm(`Vuoi davvero eliminare "${displayTitle}"?`)) {
-          deleteItemWithUndo(item);
-        }
-      });
-    }
-
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('.check-btn') || e.target.closest('.quick-plus-btn') || e.target.closest('.delete-card-btn')) return;
-      openEditModal(item);
-    });
-
-    return card;
-  }
-
-  const compactClass = isCompact ? 'compact-purchased' : '';
-  card.className = `item-card bento-card ${compactClass}`;
-  card.style.setProperty('--cat-accent', catColor);
-  card.style.setProperty('--cat-accent-soft', hexToRgba(catColor, 0.16));
-
-  const watermarkText = buildWatermarkText(item);
-  const commentHtml = item.privateComment ? `<div class="bento-comment">${escapeHtml(item.privateComment)}</div>` : '';
-  const statusPillsHtml = buildStatusPillsHtml(item);
-
-  card.innerHTML = `
-    ${buildCoverHtml(item)}
-    <div class="bento-body">
-      <div class="bento-title">${escapeHtml(item.title)}</div>
-      <div class="bento-status-row">
-        ${statusPillsHtml}
-      </div>
-      ${commentHtml}
-    </div>
-    <div class="bento-right">
-      ${renderRatingRingHtml(item.rating, item.unplayed)}
-      <div class="bento-hover-actions">
-        <button type="button" class="icon-btn delete-card-btn" title="Elimina" aria-label="Elimina">
-          ${TRASH_SVG}
-        </button>
-      </div>
-    </div>
-    ${watermarkText ? `<span class="bento-watermark">${escapeHtml(watermarkText)}</span>` : ''}
-  `;
-
-  const delBtn = card.querySelector('.delete-card-btn');
-  if (delBtn) {
-    delBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const displayTitle = formatDisplayTitle(item);
-      if (confirm(`Vuoi davvero eliminare "${displayTitle}"?`)) {
-        deleteItemWithUndo(item);
-      }
-    });
-  }
-
-  card.addEventListener('click', (e) => {
-    if (e.target.closest('.delete-card-btn')) return;
-    openEditModal(item);
-  });
-
-  return card;
-}
-
-function renderStandardLayout(items) {
-  const filtered = items.filter(matchesActiveFilter);
-
-  if (filtered.length === 0) {
-    updateAlphabetRail([]);
-    contentList.innerHTML = `<div class="empty-state-box">Nessun elemento presente in "${state.activeSet}".</div>`;
-    return;
-  }
-
-  const sorted = sortItems(filtered);
-  const currentMode = getCurrentSortMode();
-  let currentGroup = null;
-  const groupsList = [];
-  const fragment = document.createDocumentFragment();
-
-  sorted.forEach(item => {
-    const groupKey = getGroupKeyForCard(item, currentMode);
-    if (groupKey && groupKey !== currentGroup) {
-      currentGroup = groupKey;
-      groupsList.push(currentGroup);
-      fragment.appendChild(createSectionDivider(currentGroup));
-    }
-    fragment.appendChild(createItemCard(item, false));
-  });
-
-  contentList.appendChild(fragment);
-  updateAlphabetRail(groupsList);
 }
 
 export async function syncPurchasedWithPosseduti(purchasedItem) {
@@ -1155,7 +308,6 @@ export async function syncPurchasedWithPosseduti(purchasedItem) {
 
   appData.items.unshift(newItem);
   syncItemToSupabase(newItem, saveData);
-
   showToastNotice(`"${purchasedItem.title}" aggiunto in Posseduti ${cleanNum ? '(Vol. #' + cleanNum + ')' : ''}`);
   saveData();
   renderList();
@@ -1310,16 +462,12 @@ function populateScannerCategories() {
   });
 
   const isComicOrManga = /manga|comic|fumett/i.test(customCat.value);
-  if (scannerVariantGroupWrapper) {
-    scannerVariantGroupWrapper.style.display = isComicOrManga ? 'flex' : 'none';
-  }
+  if (scannerVariantGroupWrapper) scannerVariantGroupWrapper.style.display = isComicOrManga ? 'flex' : 'none';
 
   customCat.addEventListener('change', (e) => {
     setLastScanCategory(e.target.value);
     const isManga = /manga|comic|fumett/i.test(e.target.value);
-    if (scannerVariantGroupWrapper) {
-      scannerVariantGroupWrapper.style.display = isManga ? 'flex' : 'none';
-    }
+    if (scannerVariantGroupWrapper) scannerVariantGroupWrapper.style.display = isManga ? 'flex' : 'none';
   });
 }
 
@@ -1348,21 +496,14 @@ function checkAndTriggerTodayNotifications() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
   const todayStr = getTodayString();
-  const lastNotifiedDate = localStorage.getItem('last_notified_date');
+  if (localStorage.getItem('last_notified_date') === todayStr) return;
 
-  if (lastNotifiedDate === todayStr) return;
-
-  const todayReleases = appData.items.filter(
-    i => i.set === 'Acquisti' && !i.purchased && i.date === todayStr
-  );
-
+  const todayReleases = appData.items.filter(i => i.set === 'Acquisti' && !i.purchased && i.date === todayStr);
   if (todayReleases.length > 0) {
     const titleText = todayReleases.length === 1
       ? `In uscita oggi: ${todayReleases[0].title} ${cleanVolumeNumber(todayReleases[0].number) ? '#' + cleanVolumeNumber(todayReleases[0].number) : ''}`
       : `Oggi ci sono ${todayReleases.length} uscite in programma!`;
-
     const bodyText = todayReleases.map(i => `${i.title} ${cleanVolumeNumber(i.number) ? '#' + cleanVolumeNumber(i.number) : ''}`).join(', ');
-
     try {
       new Notification(titleText, {
         body: bodyText,
@@ -1382,7 +523,6 @@ if (notificationsToggleCheckbox) {
         e.target.checked = false;
         return;
       }
-
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
         state.notificationsEnabled = true;
@@ -1406,13 +546,9 @@ if (notificationsToggleCheckbox) {
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
     if (e.key === 'z' || e.key === 'Z') {
-      if (e.shiftKey) {
-        e.preventDefault();
-        executeRedo(renderList, showToastNotice);
-      } else {
-        e.preventDefault();
-        executeUndo(renderList, showToastNotice);
-      }
+      e.preventDefault();
+      if (e.shiftKey) executeRedo(renderList, showToastNotice);
+      else executeUndo(renderList, showToastNotice);
       return;
     } else if (e.key === 'y' || e.key === 'Y') {
       e.preventDefault();
@@ -1429,7 +565,7 @@ window.addEventListener('keydown', (e) => {
       stopCheckerModal();
       closeQuickActionSheet();
       closeSettingsModal();
-      if (groupModalBackdrop) groupModalBackdrop.classList.remove('active');
+      closeGroupModal();
     }
     return;
   }
@@ -1449,7 +585,7 @@ window.addEventListener('keydown', (e) => {
     stopCheckerModal();
     closeQuickActionSheet();
     closeSettingsModal();
-    if (groupModalBackdrop) groupModalBackdrop.classList.remove('active');
+    closeGroupModal();
   }
 });
 
@@ -1458,7 +594,6 @@ if (moreActionsBtn && moreDropdownMenu) {
     e.stopPropagation();
     moreDropdownMenu.classList.toggle('open');
   });
-
   document.addEventListener('click', () => {
     moreDropdownMenu.classList.remove('open');
   });
@@ -1473,20 +608,13 @@ if (historyMenuBtn) {
 
 async function fetchDataFromSupabase() {
   if (!supabaseClient || !currentUser) return;
-
   try {
-    const { data: catData, error: catErr } = await supabaseClient
-      .from('categories')
-      .select('name');
-
+    const { data: catData, error: catErr } = await supabaseClient.from('categories').select('name');
     if (!catErr && catData && catData.length > 0) {
       appData.categories = catData.map(c => c.name);
     }
 
-    const { data: itemData, error: itemErr } = await supabaseClient
-      .from('items')
-      .select('*');
-
+    const { data: itemData, error: itemErr } = await supabaseClient.from('items').select('*');
     if (itemErr) throw itemErr;
 
     if (itemData) {
@@ -1497,7 +625,6 @@ async function fetchDataFromSupabase() {
     saveData();
     updateCategoryDropdown();
     renderList();
-
     await flushSyncQueue();
   } catch (err) {
     console.error('Errore recupero dati Supabase:', err);
@@ -1592,6 +719,19 @@ export function initApp() {
   updateCategoryDropdown();
   renderList();
 }
+
+initListRenderer({
+  renderList,
+  showToastNotice,
+  openCreateModalWithTitle,
+  openEditModal,
+  openQuickActionSheet,
+  onOpenQuickSheet: openQuickActionSheet,
+  onDeletePosseduti: handleDeletePossedutiPrompt,
+  deleteItemWithUndo,
+  syncPurchasedWithPosseduti,
+  rollbackPurchasedFromPosseduti
+});
 
 initShelfModule({
   onEditItem: (item) => openEditModal(item),
