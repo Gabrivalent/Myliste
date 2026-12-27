@@ -1,11 +1,9 @@
-// js/modals.js
 import {
   appData,
   state,
   saveData,
   pushHistoryAction,
-  generateUniqueId,
-  ensureItemInVoti
+  generateUniqueId
 } from './state.js';
 
 import {
@@ -20,7 +18,9 @@ import {
 import {
   getCategoryColor,
   cleanVolumeNumber,
-  formatDisplayTitle
+  formatDisplayTitle,
+  getCoverFallbackText,
+  renderRatingRingHtml
 } from './ui.js';
 
 import {
@@ -32,7 +32,6 @@ import {
 
 import { openMangaShelf3D } from './shelf.js';
 
-// SVG Cestino
 const TRASH_SVG = `
   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -52,7 +51,6 @@ let callbacks = {
   initApp: () => {}
 };
 
-// DIALOGHI MODALI ASINCRONI CUSTOM
 export function showCustomConfirm(message, confirmLabel = 'Conferma', isDanger = true) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
@@ -187,7 +185,6 @@ export function showCustomSeriesDeleteDialog(seriesTitle, maxNumber, count) {
   });
 }
 
-// ELEMENTI DOM
 const modalBackdrop = document.getElementById('modalBackdrop');
 const modalTitle = document.getElementById('modalTitle');
 const closeModalBtn = document.getElementById('closeModalBtn');
@@ -204,6 +201,7 @@ const dateGroupWrapper = document.getElementById('dateGroupWrapper');
 const itemDate = document.getElementById('itemDate');
 const itemNumber = document.getElementById('itemNumber');
 const itemNumberLabel = document.getElementById('itemNumberLabel');
+const itemCoverUrl = document.getElementById('itemCoverUrl');
 const variantGroupWrapper = document.getElementById('variantGroupWrapper');
 const itemVariantCheckbox = document.getElementById('itemVariantCheckbox');
 const completedGroupWrapper = document.getElementById('completedGroupWrapper');
@@ -212,9 +210,9 @@ const itemReadCheckbox = document.getElementById('itemReadCheckbox');
 const ratingInputGroup = document.getElementById('ratingInputGroup');
 const itemScoreInput = document.getElementById('itemScoreInput');
 const itemUnplayedCheckbox = document.getElementById('itemUnplayedCheckbox');
+const itemPrivateComment = document.getElementById('itemPrivateComment');
 const existingTitlesList = document.getElementById('existingTitlesList');
 
-// Riferimento o iniezione dinamica del campo ISBN nel Form
 let itemIsbnInput = document.getElementById('itemIsbn');
 let fetchIsbnBtn = document.getElementById('fetchIsbnBtn');
 
@@ -256,14 +254,20 @@ function ensureIsbnFieldExists() {
         const result = await searchIsbnData(code);
         if (result && result.title) {
           itemTitle.value = result.title;
-          if (result.number && !itemNumber.value) {
-            itemNumber.value = cleanVolumeNumber(result.number);
+          if (result.volume && !itemNumber.value) {
+            itemNumber.value = cleanVolumeNumber(result.volume);
+          }
+          if (result.coverUrl && itemCoverUrl && !itemCoverUrl.value) {
+            itemCoverUrl.value = result.coverUrl;
           }
           if (result.category && !categorySelect.value) {
             categorySelect.value = result.category;
             updateFormCategoryContext(result.category);
           }
           callbacks.showToastNotice(`Trovato: "${result.title}"`);
+        } else if (result && result.coverUrl && itemCoverUrl && !itemCoverUrl.value) {
+          itemCoverUrl.value = result.coverUrl;
+          callbacks.showToastNotice('Copertina recuperata da ISBN');
         } else {
           callbacks.showToastNotice('Nessun dato trovato per questo ISBN');
         }
@@ -277,24 +281,28 @@ function ensureIsbnFieldExists() {
   }
 }
 
-// Quick Action Sheet
 const quickActionModalBackdrop = document.getElementById('quickActionModalBackdrop');
 const closeQuickSheetBtn = document.getElementById('closeQuickSheetBtn');
-const quickSheetCategoryTag = document.getElementById('quickSheetCategoryTag');
+const quickSheetTopBar = document.getElementById('quickSheetTopBar');
+const quickSheetCoverWrap = document.getElementById('quickSheetCoverWrap');
 const quickSheetTitle = document.getElementById('quickSheetTitle');
+const quickSheetSubtitle = document.getElementById('quickSheetSubtitle');
+const quickSheetRingWrap = document.getElementById('quickSheetRingWrap');
+const quickStatusPills = document.getElementById('quickStatusPills');
+const quickRatingSlider = document.getElementById('quickRatingSlider');
+const quickRatingNumber = document.getElementById('quickRatingNumber');
 const quickVolMinusBtn = document.getElementById('quickVolMinusBtn');
 const quickVolValue = document.getElementById('quickVolValue');
 const quickVolPlusBtn = document.getElementById('quickVolPlusBtn');
 const quickChapMinusBtn = document.getElementById('quickChapMinusBtn');
 const quickChapValue = document.getElementById('quickChapValue');
 const quickChapPlusBtn = document.getElementById('quickChapPlusBtn');
-const quickToggleReadBtn = document.getElementById('quickToggleReadBtn');
-const quickReadBtnText = document.getElementById('quickReadBtnText');
+const quickPrivateCommentInput = document.getElementById('quickPrivateCommentInput');
+const quickEditCoverBtn = document.getElementById('quickEditCoverBtn');
 const quickOpenShelfBtn = document.getElementById('quickOpenShelfBtn');
 const quickOpenFullEditBtn = document.getElementById('quickOpenFullEditBtn');
 const quickDeleteBtn = document.getElementById('quickDeleteBtn');
 
-// Batch Modal
 const batchModalBackdrop = document.getElementById('batchModalBackdrop');
 const openBatchTopBtn = document.getElementById('openBatchTopBtn');
 const closeBatchModalBtn = document.getElementById('closeBatchModalBtn');
@@ -307,7 +315,6 @@ const batchTargetSet = document.getElementById('batchTargetSet');
 const batchCategorySelect = document.getElementById('batchCategorySelect');
 const existingTitlesListBatch = document.getElementById('existingTitlesListBatch');
 
-// Stats Modal
 const statsModalBackdrop = document.getElementById('statsModalBackdrop');
 const openStatsBtn = document.getElementById('openStatsBtn');
 const closeStatsBtn = document.getElementById('closeStatsBtn');
@@ -317,12 +324,10 @@ const statAverageRating = document.getElementById('statAverageRating');
 const statCompleteRate = document.getElementById('statCompleteRate');
 const statsCatList = document.getElementById('statsCatList');
 
-// History Modal
 const fullHistoryModalBackdrop = document.getElementById('fullHistoryModalBackdrop');
 const closeFullHistoryModalBtn = document.getElementById('closeFullHistoryModalBtn');
 const fullHistoryModalList = document.getElementById('fullHistoryModalList');
 
-// Settings Modal
 const settingsModalBackdrop = document.getElementById('settingsModalBackdrop');
 const openSettingsBtn = document.getElementById('openSettingsBtn');
 const closeSettingsBtn = document.getElementById('closeSettingsBtn');
@@ -345,19 +350,19 @@ const addCatManageBtn = document.getElementById('addCatManageBtn');
 const confirmExportBtn = document.getElementById('confirmExportBtn');
 const exportAcquisti = document.getElementById('exportAcquisti');
 const exportPosseduti = document.getElementById('exportPosseduti');
-const exportVoti = document.getElementById('exportVoti');
 const exportListe = document.getElementById('exportListe');
 const triggerImportBtn = document.getElementById('triggerImportBtn');
 const importJsonFileInput = document.getElementById('importJsonFileInput');
 const cancelResetBtn = document.getElementById('cancelResetBtn');
 const confirmFactoryResetBtn = document.getElementById('confirmFactoryResetBtn');
 
+let quickCommentTimer = null;
+
 export function initModals(appCallbacks) {
   callbacks = { ...callbacks, ...appCallbacks };
 
   ensureIsbnFieldExists();
 
-  // Form Singolo Listeners
   if (openModalBtn) openModalBtn.addEventListener('click', openCreateModal);
   if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
   if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
@@ -376,7 +381,7 @@ export function initModals(appCallbacks) {
       if (e.target.checked) {
         itemScoreInput.value = '';
         itemScoreInput.disabled = true;
-        itemScoreInput.placeholder = 'Non applicabile (Da iniziare)';
+        itemScoreInput.placeholder = 'Da iniziare';
       } else {
         itemScoreInput.disabled = false;
         itemScoreInput.placeholder = 'es. 85';
@@ -393,7 +398,7 @@ export function initModals(appCallbacks) {
         updateFormCategoryContext(matched.category);
       }
       const numberMatch = val.match(/^(.*?)\s+#?(\d+)$/);
-      if (numberMatch && (targetSet.value === 'Acquisti' || targetSet.value === 'Posseduti' || targetSet.value === 'Liste') && !itemNumber.value) {
+      if (numberMatch && !itemNumber.value) {
         itemNumber.value = numberMatch[2];
       }
     });
@@ -442,11 +447,119 @@ export function initModals(appCallbacks) {
     itemForm.addEventListener('submit', handleSingleItemSubmit);
   }
 
-  // Quick Action Sheet Listeners
   if (closeQuickSheetBtn) closeQuickSheetBtn.addEventListener('click', closeQuickActionSheet);
   if (quickActionModalBackdrop) {
     quickActionModalBackdrop.addEventListener('click', (e) => {
       if (e.target === quickActionModalBackdrop) closeQuickActionSheet();
+    });
+  }
+
+  if (quickStatusPills) {
+    quickStatusPills.querySelectorAll('.quick-status-pill').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!state.currentActiveSeries) return;
+        const item = state.currentActiveSeries.representativeItem;
+        const status = btn.dataset.status;
+        const prev = { ...item };
+
+        if (status === 'Completato') {
+          item.completed = true;
+          item.isRead = true;
+          item.unplayed = false;
+        } else if (status === 'In corso') {
+          item.completed = false;
+          item.isRead = false;
+          item.unplayed = false;
+        } else if (status === 'Da iniziare') {
+          item.completed = false;
+          item.isRead = false;
+          item.unplayed = true;
+        }
+
+        pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+        saveData();
+        syncQuickSheetVisuals(item);
+        callbacks.renderList();
+        await syncItemToSupabase(item, saveData);
+      });
+    });
+  }
+
+  if (quickRatingSlider) {
+    quickRatingSlider.addEventListener('input', () => {
+      if (!state.currentActiveSeries) return;
+      const val = parseInt(quickRatingSlider.value, 10);
+      if (quickRatingNumber) quickRatingNumber.value = val;
+      if (quickSheetRingWrap) quickSheetRingWrap.innerHTML = renderRatingRingHtml(val, false);
+    });
+    quickRatingSlider.addEventListener('change', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      const val = Math.max(0, Math.min(100, parseInt(quickRatingSlider.value, 10) || 0));
+      const prev = { ...item };
+      item.rating = val;
+      item.unplayed = false;
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+      saveData();
+      syncQuickSheetVisuals(item);
+      callbacks.renderList();
+      await syncItemToSupabase(item, saveData);
+    });
+  }
+
+  if (quickRatingNumber) {
+    quickRatingNumber.addEventListener('change', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      const prev = { ...item };
+      if (quickRatingNumber.value === '') {
+        item.rating = null;
+      } else {
+        const val = Math.max(0, Math.min(100, parseInt(quickRatingNumber.value, 10) || 0));
+        item.rating = val;
+        item.unplayed = false;
+      }
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+      saveData();
+      syncQuickSheetVisuals(item);
+      callbacks.renderList();
+      await syncItemToSupabase(item, saveData);
+    });
+  }
+
+  if (quickPrivateCommentInput) {
+    quickPrivateCommentInput.addEventListener('input', () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      item.privateComment = quickPrivateCommentInput.value;
+      saveData();
+      if (quickCommentTimer) clearTimeout(quickCommentTimer);
+      quickCommentTimer = setTimeout(async () => {
+        callbacks.renderList();
+        await syncItemToSupabase(item, saveData);
+      }, 450);
+    });
+  }
+
+  if (quickEditCoverBtn) {
+    quickEditCoverBtn.addEventListener('click', async () => {
+      if (!state.currentActiveSeries) return;
+      const item = state.currentActiveSeries.representativeItem;
+      const nextUrl = await showCustomPrompt(
+        'Copertina',
+        'Incolla l\'URL dell\'immagine di copertina (lascia vuoto per rimuoverla):',
+        item.coverUrl || '',
+        'https://...'
+      );
+      if (nextUrl === null) return;
+      const prev = { ...item };
+      item.coverUrl = nextUrl.trim();
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
+      saveData();
+      syncQuickSheetVisuals(item);
+      callbacks.renderList();
+      await syncItemToSupabase(item, saveData);
+      callbacks.showToastNotice('Copertina aggiornata');
     });
   }
 
@@ -488,15 +601,6 @@ export function initModals(appCallbacks) {
     });
   }
 
-  if (quickToggleReadBtn) {
-    quickToggleReadBtn.addEventListener('click', async () => {
-      if (!state.currentActiveSeries) return;
-      const item = state.currentActiveSeries.representativeItem;
-      await toggleReadStatus(item.id);
-      quickReadBtnText.textContent = item.isRead ? 'Segna da Leggere' : 'Segna come Letto';
-    });
-  }
-
   if (quickOpenShelfBtn) {
     quickOpenShelfBtn.addEventListener('click', () => {
       if (!state.currentActiveSeries) return;
@@ -525,7 +629,6 @@ export function initModals(appCallbacks) {
     });
   }
 
-  // Batch Listeners
   if (openBatchTopBtn) openBatchTopBtn.addEventListener('click', openBatchModal);
   if (closeBatchModalBtn) closeBatchModalBtn.addEventListener('click', closeBatchModal);
   if (cancelBatchBtn) cancelBatchBtn.addEventListener('click', closeBatchModal);
@@ -538,7 +641,6 @@ export function initModals(appCallbacks) {
     batchItemForm.addEventListener('submit', handleBatchSubmit);
   }
 
-  // Stats Listeners
   if (openStatsBtn) openStatsBtn.addEventListener('click', openStatsModal);
   if (closeStatsBtn) closeStatsBtn.addEventListener('click', () => statsModalBackdrop.classList.remove('active'));
   if (statsModalBackdrop) {
@@ -547,7 +649,6 @@ export function initModals(appCallbacks) {
     });
   }
 
-  // History Listeners
   if (closeFullHistoryModalBtn && fullHistoryModalBackdrop) {
     closeFullHistoryModalBtn.addEventListener('click', () => fullHistoryModalBackdrop.classList.remove('active'));
     fullHistoryModalBackdrop.addEventListener('click', (e) => {
@@ -555,7 +656,6 @@ export function initModals(appCallbacks) {
     });
   }
 
-  // Settings Listeners
   if (openSettingsBtn) openSettingsBtn.addEventListener('click', openSettingsModal);
   if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', closeSettingsModal);
   if (settingsBackBtn) settingsBackBtn.addEventListener('click', () => showSettingsView('main'));
@@ -577,7 +677,6 @@ export function initModals(appCallbacks) {
   if (confirmFactoryResetBtn) confirmFactoryResetBtn.addEventListener('click', handleFactoryReset);
 }
 
-// FORM SINGOLO
 export function updateFormCategoryContext(category) {
   const isComicOrManga = /manga|comic|fumett/i.test(category);
   const isMediaOrMovie = /film|serie|videogioc/i.test(category);
@@ -591,11 +690,11 @@ export function updateFormCategoryContext(category) {
 
   if (itemNumberLabel && itemNumber) {
     if (isMediaOrMovie) {
-      itemNumberLabel.textContent = 'Edizione / Formato';
-      itemNumber.placeholder = 'es. 4K, DVD o N se singolo';
+      itemNumberLabel.textContent = 'Piattaforma / Formato';
+      itemNumber.placeholder = 'es. PC, PS5, Blu-Ray...';
     } else {
       itemNumberLabel.textContent = 'Numero / Vol.';
-      itemNumber.placeholder = 'Es. 1 (o N se volume unico)';
+      itemNumber.placeholder = 'Es. 15 (o vuoto se unico)';
     }
   }
 }
@@ -618,10 +717,10 @@ export function updateAutoCompletionList() {
 }
 
 export function adjustModalFields(set) {
-  purchasesFields.style.display = (set === 'Acquisti' || set === 'Posseduti' || set === 'Liste') ? 'flex' : 'none';
+  purchasesFields.style.display = 'flex';
   dateGroupWrapper.style.display = (set === 'Acquisti') ? 'flex' : 'none';
   completedGroupWrapper.style.display = (set === 'Acquisti' || set === 'Posseduti') ? 'block' : 'none';
-  ratingInputGroup.style.display = (set === 'Voti') ? 'block' : 'none';
+  ratingInputGroup.style.display = (set === 'Posseduti') ? 'block' : 'none';
 }
 
 export function openCreateModal() {
@@ -636,6 +735,8 @@ export function openCreateModalWithTitle(initialTitle) {
   formDeleteBtn.style.display = 'none';
 
   if (itemIsbnInput) itemIsbnInput.value = '';
+  if (itemCoverUrl) itemCoverUrl.value = '';
+  if (itemPrivateComment) itemPrivateComment.value = '';
 
   itemScoreInput.disabled = false;
   itemScoreInput.placeholder = 'es. 85';
@@ -647,8 +748,9 @@ export function openCreateModalWithTitle(initialTitle) {
   updateAutoCompletionList();
   updateFormCategoryContext(defaultCat);
 
-  targetSet.value = state.activeSet;
-  adjustModalFields(state.activeSet);
+  const defaultSet = state.activeSet === 'Voti' ? 'Posseduti' : state.activeSet;
+  targetSet.value = defaultSet;
+  adjustModalFields(defaultSet);
 
   if (initialTitle) itemTitle.value = initialTitle;
 
@@ -667,10 +769,13 @@ export function openEditModal(item) {
   updateFormCategoryContext(item.category || 'Generale');
 
   itemTitle.value = item.title;
-  targetSet.value = item.set;
-  adjustModalFields(item.set);
+  const normalizedSet = item.set === 'Voti' ? 'Posseduti' : item.set;
+  targetSet.value = normalizedSet;
+  adjustModalFields(normalizedSet);
 
   if (itemIsbnInput) itemIsbnInput.value = item.isbn || '';
+  if (itemCoverUrl) itemCoverUrl.value = item.coverUrl || '';
+  if (itemPrivateComment) itemPrivateComment.value = item.privateComment || '';
 
   itemDate.value = item.date || '';
   itemNumber.value = cleanVolumeNumber(item.number);
@@ -682,7 +787,7 @@ export function openEditModal(item) {
   if (item.unplayed) {
     itemScoreInput.value = '';
     itemScoreInput.disabled = true;
-    itemScoreInput.placeholder = 'Non applicabile (Da iniziare)';
+    itemScoreInput.placeholder = 'Da iniziare';
   } else {
     itemScoreInput.disabled = false;
     itemScoreInput.value = (item.rating !== null && item.rating !== undefined) ? item.rating : '';
@@ -707,6 +812,8 @@ async function handleSingleItemSubmit(e) {
   const set = targetSet.value;
   let category = categorySelect.value;
   const isbn = itemIsbnInput ? itemIsbnInput.value.replace(/[-\s]/g, '').trim() || null : null;
+  const coverUrl = itemCoverUrl ? itemCoverUrl.value.trim() : '';
+  const privateComment = itemPrivateComment ? itemPrivateComment.value.trim() : '';
 
   if (!category || category === '__NEW_CATEGORY__') category = 'Generale';
   setLastScanCategory(category);
@@ -717,18 +824,18 @@ async function handleSingleItemSubmit(e) {
 
   const rawNum = itemNumber.value.trim();
   const numInTitleMatch = title.match(/^(.*?)\s+#?(\d+)$/);
-  if (numInTitleMatch && rawNum === numInTitleMatch[2] && (set === 'Acquisti' || set === 'Posseduti' || set === 'Liste')) {
+  if (numInTitleMatch && rawNum === numInTitleMatch[2]) {
     title = numInTitleMatch[1];
   }
 
-  const number = (set === 'Acquisti' || set === 'Posseduti' || set === 'Liste') ? (cleanVolumeNumber(rawNum) || null) : null;
+  const number = cleanVolumeNumber(rawNum) || null;
   const date = (set === 'Acquisti') ? (itemDate.value || null) : null;
   const completed = (set === 'Acquisti' || set === 'Posseduti') ? itemCompletedCheckbox.checked : false;
 
   let rating = null;
   let unplayed = false;
 
-  if (set === 'Voti') {
+  if (set === 'Posseduti') {
     unplayed = itemUnplayedCheckbox.checked;
     if (!unplayed && itemScoreInput.value !== '') {
       let scoreNum = parseInt(itemScoreInput.value, 10);
@@ -751,13 +858,15 @@ async function handleSingleItemSubmit(e) {
       existing.date = date;
       existing.number = number;
       existing.isbn = isbn;
+      existing.coverUrl = coverUrl;
       existing.completed = completed;
       existing.isRead = isReadChecked;
       existing.rating = rating;
       existing.unplayed = unplayed;
       existing.isVariant = isVariantChecked;
+      existing.privateComment = privateComment;
       finalItem = existing;
-      pushHistoryAction({ type: 'UPDATE', prev: prev, next: { ...existing } });
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...existing } });
     }
   } else {
     finalItem = {
@@ -768,23 +877,20 @@ async function handleSingleItemSubmit(e) {
       date,
       number,
       isbn,
+      coverUrl,
       completed,
       isRead: isReadChecked,
       rating,
       unplayed,
       isVariant: isVariantChecked,
-      purchased: false,
+      purchased: set === 'Posseduti',
       missingGapNotice: null,
       readingChapter: '',
-      privateComment: '',
+      privateComment,
       createdAt: new Date().toISOString()
     };
     appData.items.unshift(finalItem);
     pushHistoryAction({ type: 'INSERT', data: { ...finalItem } });
-
-    if (set === 'Posseduti' && !isVariantChecked) {
-      ensureItemInVoti(title, category);
-    }
   }
 
   saveData();
@@ -806,19 +912,62 @@ async function handleSingleItemSubmit(e) {
   callbacks.renderList();
 }
 
-// QUICK ACTION SHEET
+function getItemLogicalStatus(item) {
+  if (item.completed || item.isRead) return 'Completato';
+  if (item.unplayed) return 'Da iniziare';
+  return 'In corso';
+}
+
+function syncQuickSheetVisuals(item) {
+  const catColor = getCategoryColor(item.category || 'Generale');
+  if (quickSheetTopBar) quickSheetTopBar.style.background = catColor;
+
+  if (quickSheetCoverWrap) {
+    if (item.coverUrl) {
+      quickSheetCoverWrap.innerHTML = `<img src="${escapeHtml(item.coverUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" onerror="this.remove();">`;
+    } else {
+      quickSheetCoverWrap.innerHTML = `<span class="bento-cover-fallback">${escapeHtml(getCoverFallbackText(item))}</span>`;
+    }
+  }
+
+  if (quickSheetRingWrap) {
+    quickSheetRingWrap.innerHTML = renderRatingRingHtml(item.rating, item.unplayed);
+  }
+
+  const activeStatus = getItemLogicalStatus(item);
+  if (quickStatusPills) {
+    quickStatusPills.querySelectorAll('.quick-status-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.status === activeStatus);
+    });
+  }
+
+  const numericScore = (item.rating !== null && item.rating !== undefined && !isNaN(Number(item.rating))) ? Number(item.rating) : 0;
+  if (quickRatingSlider) quickRatingSlider.value = numericScore;
+  if (quickRatingNumber) quickRatingNumber.value = (item.rating !== null && item.rating !== undefined) ? item.rating : '';
+}
+
 export function openQuickActionSheet(series) {
   state.currentActiveSeries = series;
   const item = series.representativeItem;
 
   quickSheetTitle.textContent = item.title;
-  quickSheetCategoryTag.textContent = item.category || 'Generale';
-  quickSheetCategoryTag.style.color = getCategoryColor(item.category || 'Generale');
+  const cleanNum = cleanVolumeNumber(series.maxNumber || item.number);
+  if (quickSheetSubtitle) {
+    quickSheetSubtitle.textContent = cleanNum ? `#${cleanNum}` : '';
+  }
 
-  quickVolValue.textContent = series.maxNumber ? `#${series.maxNumber}` : 'Singolo';
+  quickVolValue.textContent = cleanNum ? `#${cleanNum}` : 'Singolo';
   quickChapValue.textContent = item.readingChapter || '0';
-  quickReadBtnText.textContent = item.isRead ? 'Segna da Leggere' : 'Segna come Letto';
+  if (quickPrivateCommentInput) {
+    quickPrivateCommentInput.value = item.privateComment || '';
+  }
 
+  if (quickOpenShelfBtn) {
+    const isShelfCat = /manga|comic|fumett|libr/i.test(item.category || '');
+    quickOpenShelfBtn.style.display = isShelfCat ? 'flex' : 'none';
+  }
+
+  syncQuickSheetVisuals(item);
   quickActionModalBackdrop.classList.add('active');
 }
 
@@ -845,7 +994,7 @@ export async function updateChapterStep(itemId, delta) {
   }
 
   item.readingChapter = updatedString;
-  pushHistoryAction({ type: 'UPDATE', prev: prev, next: { ...item } });
+  pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
 
   saveData();
   await syncItemToSupabase(item, saveData);
@@ -861,26 +1010,12 @@ export async function updateVolumeStep(itemId, delta) {
   const nextNum = Math.max(1, (isNaN(currentNum) ? 0 : currentNum) + delta);
 
   item.number = String(nextNum);
-  pushHistoryAction({ type: 'UPDATE', prev: prev, next: { ...item } });
+  pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
 
   saveData();
   await syncItemToSupabase(item, saveData);
   callbacks.renderList();
   callbacks.showToastNotice(`"${item.title}" aggiornato al Vol. #${nextNum}`);
-}
-
-export async function toggleReadStatus(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
-  if (!item) return;
-
-  const prev = { ...item };
-  item.isRead = !item.isRead;
-  pushHistoryAction({ type: 'UPDATE', prev: prev, next: { ...item } });
-
-  saveData();
-  await syncItemToSupabase(item, saveData);
-  callbacks.renderList();
-  callbacks.showToastNotice(item.isRead ? `Segnato come LETTO` : `Segnato come NON LETTO`);
 }
 
 export async function handleDeletePossedutiPrompt(series) {
@@ -910,7 +1045,6 @@ export async function handleDeletePossedutiPrompt(series) {
   }
 }
 
-// BATCH
 export function openBatchModal() {
   batchItemForm.reset();
   batchStartVol.value = 1;
@@ -970,8 +1104,9 @@ async function handleBatchSubmit(e) {
       date: null,
       number: String(v),
       isbn: null,
+      coverUrl: '',
       rating: null,
-      unplayed: false,
+      unplayed: set === 'Posseduti',
       purchased: set === 'Posseduti',
       completed: false,
       isRead: false,
@@ -989,16 +1124,10 @@ async function handleBatchSubmit(e) {
   closeBatchModal();
 
   await syncBatchItemsToSupabase(createdItems);
-
-  if (set === 'Posseduti') {
-    ensureItemInVoti(title, cat);
-  }
-
   callbacks.showToastNotice(`Aggiunti ${createdItems.length} volumi di "${title}"!`);
   callbacks.renderList();
 }
 
-// STORICO
 export function openFullHistoryModal() {
   const modal = document.getElementById('fullHistoryModalBackdrop');
   if (!modal || !fullHistoryModalList) return;
@@ -1023,11 +1152,10 @@ export function openFullHistoryModal() {
   modal.classList.add('active');
 }
 
-// STATISTICHE
 export function openStatsModal() {
   const allItems = appData.items;
-  const ownedItems = allItems.filter(i => i.set === 'Posseduti');
-  const scoredItems = allItems.filter(i => i.set === 'Voti' && !i.unplayed && i.rating !== null && i.rating !== undefined);
+  const ownedItems = allItems.filter(i => i.set === 'Posseduti' || i.set === 'Voti');
+  const scoredItems = allItems.filter(i => !i.unplayed && i.rating !== null && i.rating !== undefined);
   const gapsCount = ownedItems.filter(i => Boolean(i.missingGapNotice)).length;
 
   statTotalItems.textContent = allItems.length;
@@ -1083,7 +1211,7 @@ export function openStatsModal() {
     row.innerHTML = `
       <div class="stat-cat-row-top">
         <span style="color: ${color}; font-weight: 700; font-size: 0.95rem;">${escapeHtml(cat)}</span>
-        <span style="font-weight: 800; font-size: 0.95rem;">${stat.ownedCount} volumi</span>
+        <span style="font-weight: 800; font-size: 0.95rem;">${stat.ownedCount} elementi</span>
       </div>
       <div class="stat-cat-progress-bg">
         <div class="stat-cat-progress-fill" style="width: ${percent}%; background-color: ${color};"></div>
@@ -1099,7 +1227,6 @@ export function openStatsModal() {
   statsModalBackdrop.classList.add('active');
 }
 
-// IMPOSTAZIONI
 export function showSettingsView(viewName) {
   settingsMainView.style.display = (viewName === 'main') ? 'block' : 'none';
   settingsAccountView.style.display = (viewName === 'account') ? 'block' : 'none';
@@ -1235,12 +1362,14 @@ function handleAddCategory() {
 function handleExportJson() {
   const selectedSets = [];
   if (exportAcquisti.checked) selectedSets.push('Acquisti');
-  if (exportPosseduti.checked) selectedSets.push('Posseduti');
-  if (exportVoti.checked) selectedSets.push('Voti');
+  if (exportPosseduti.checked) {
+    selectedSets.push('Posseduti');
+    selectedSets.push('Voti');
+  }
   if (exportListe.checked) selectedSets.push('Liste');
 
   if (selectedSets.length === 0) {
-    alert('Seleziona almeno un insieme da esportare.');
+    alert('Seleziona almeno una sezione da esportare.');
     return;
   }
 
@@ -1249,11 +1378,12 @@ function handleExportJson() {
     .map(item => ({
       id: item.id,
       title: item.title,
-      targetSet: item.set,
+      targetSet: item.set === 'Voti' ? 'Posseduti' : item.set,
       category: item.category || 'Generale',
       date: item.date || null,
       number: cleanVolumeNumber(item.number) || null,
       isbn: item.isbn || null,
+      coverUrl: item.coverUrl || '',
       completed: Boolean(item.completed),
       isRead: Boolean(item.isRead),
       rating: item.rating !== undefined ? item.rating : null,
@@ -1267,9 +1397,9 @@ function handleExportJson() {
     }));
 
   const exportPayload = {
-    appVersion: '4.0',
+    appVersion: '5.0',
     exportedAt: new Date().toISOString(),
-    exportedBySet: selectedSets,
+    exportedBySet: [...new Set(selectedSets.map(s => s === 'Voti' ? 'Posseduti' : s))],
     categoriesList: appData.categories,
     itemsCount: exportedItems.length,
     items: exportedItems
@@ -1279,9 +1409,9 @@ function handleExportJson() {
   const downloadAnchor = document.createElement('a');
   const now = new Date();
   const dateFormatted = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  
+
   downloadAnchor.setAttribute('href', dataStr);
-  downloadAnchor.setAttribute('download', `collezione_${selectedSets.join('_').toLowerCase()}_${dateFormatted}.json`);
+  downloadAnchor.setAttribute('download', `myliste_${dateFormatted}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -1324,18 +1454,18 @@ function handleImportJson(e) {
         if (!incoming) continue;
 
         const title = (incoming.title || incoming.name || 'Senza Titolo').toString().trim();
-        const target = incoming.targetSet || incoming.set || incoming.section || 'Acquisti';
+        let target = incoming.targetSet || incoming.set || incoming.section || 'Acquisti';
+        if (target === 'Voti') target = 'Posseduti';
         const category = (incoming.category || 'Generale').toString().trim();
-        
-        const rawIncNum = incoming.number !== undefined && incoming.number !== null 
-          ? String(incoming.number).trim() 
+
+        const rawIncNum = incoming.number !== undefined && incoming.number !== null
+          ? String(incoming.number).trim()
           : (incoming.volume !== undefined && incoming.volume !== null ? String(incoming.volume).trim() : null);
 
         const incomingNumber = cleanVolumeNumber(rawIncNum) || null;
-
         const incomingIsVariant = Boolean(
-          incoming.isVariant || 
-          incoming.is_variant || 
+          incoming.isVariant ||
+          incoming.is_variant ||
           (rawIncNum && rawIncNum.toLowerCase().includes('variant'))
         );
 
@@ -1343,21 +1473,15 @@ function handleImportJson(e) {
           appData.categories.push(category);
         }
 
-        const isDuplicateGlobally = appData.items.some(existing => 
+        const isDuplicate = appData.items.some(existing =>
           existing.title.toLowerCase() === title.toLowerCase() &&
-          (existing.set === 'Voti' || existing.set === 'Liste') &&
-          (target === 'Voti' || target === 'Liste')
-        );
-
-        const isDuplicateInSameSet = appData.items.some(existing => 
-          existing.title.toLowerCase() === title.toLowerCase() &&
-          existing.set === target &&
+          (existing.set === target || (existing.set === 'Voti' && target === 'Posseduti')) &&
           String(existing.number || '') === String(incomingNumber || '') &&
           !incomingIsVariant &&
           !existing.isVariant
         );
 
-        if (isDuplicateGlobally || isDuplicateInSameSet) {
+        if (isDuplicate) {
           skippedCount++;
           continue;
         }
@@ -1372,18 +1496,19 @@ function handleImportJson(e) {
 
         const newItem = {
           id: generateUniqueId(),
-          title: title,
+          title,
           set: target,
-          category: category,
+          category,
           date: incoming.date || null,
           number: incomingNumber,
           isbn: incoming.isbn || null,
+          coverUrl: incoming.coverUrl || incoming.cover_url || '',
           completed: Boolean(incoming.completed),
           isRead: Boolean(incoming.isRead || incoming.is_read),
           rating: incomingRating,
           unplayed: Boolean(incoming.unplayed),
           isVariant: incomingIsVariant,
-          purchased: Boolean(incoming.purchased),
+          purchased: Boolean(incoming.purchased || target === 'Posseduti'),
           missingGapNotice: incoming.missingGapNotice || incoming.missing_gap_notice || null,
           readingChapter: incoming.readingChapter || incoming.reading_chapter || incoming.current_chapter || '',
           privateComment: incoming.privateComment || incoming.private_comment || incoming.notes || '',
@@ -1392,11 +1517,6 @@ function handleImportJson(e) {
 
         appData.items.unshift(newItem);
         newlyImported.push(newItem);
-
-        if (target === 'Posseduti' && !incomingIsVariant) {
-          ensureItemInVoti(newItem.title, newItem.category);
-        }
-
         importedCount++;
       }
 
@@ -1442,7 +1562,7 @@ async function handleFactoryReset() {
   state.activeSet = 'Acquisti';
   state.activeCategory = 'Generale';
   state.activeTimeFilter = 'all';
-  state.setSortModes = { Acquisti: 'date', Posseduti: 'name', Voti: 'number', Liste: 'name' };
+  state.setSortModes = { Acquisti: 'date', Posseduti: 'name', Liste: 'name' };
   localStorage.setItem('pref_set_sort_modes', JSON.stringify(state.setSortModes));
   state.searchSeriesQuery = '';
 
