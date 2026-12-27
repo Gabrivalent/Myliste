@@ -52,6 +52,43 @@ let callbacks = {
   initApp: () => {}
 };
 
+function setupAutocomplete(inputEl, listEl, getOptionsFn, onSelectFn) {
+  if (!inputEl || !listEl) return;
+
+  const renderOptions = () => {
+    const query = inputEl.value.trim().toLowerCase();
+    const allOptions = getOptionsFn();
+    const matches = allOptions.filter(opt => opt.toLowerCase().includes(query)).slice(0, 12);
+
+    listEl.innerHTML = '';
+    if (matches.length === 0) {
+      listEl.classList.remove('open');
+      return;
+    }
+
+    matches.forEach(opt => {
+      const li = document.createElement('li');
+      li.className = 'autocomplete-item';
+      li.textContent = opt;
+      li.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        inputEl.value = opt;
+        listEl.classList.remove('open');
+        if (onSelectFn) onSelectFn(opt);
+      });
+      listEl.appendChild(li);
+    });
+
+    listEl.classList.add('open');
+  };
+
+  inputEl.addEventListener('focus', renderOptions);
+  inputEl.addEventListener('input', renderOptions);
+  inputEl.addEventListener('blur', () => {
+    setTimeout(() => listEl.classList.remove('open'), 150);
+  });
+}
+
 export function showCustomConfirm(message, confirmLabel = 'Conferma', isDanger = true) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
@@ -195,8 +232,9 @@ const itemForm = document.getElementById('itemForm');
 const editItemId = document.getElementById('editItemId');
 const formDeleteBtn = document.getElementById('formDeleteBtn');
 const itemTitle = document.getElementById('itemTitle');
+const titleAutocompleteList = document.getElementById('titleAutocompleteList');
 const itemGroupName = document.getElementById('itemGroupName');
-const existingGroupsList = document.getElementById('existingGroupsList');
+const groupAutocompleteList = document.getElementById('groupAutocompleteList');
 const targetSet = document.getElementById('targetSet');
 const categorySelect = document.getElementById('categorySelect');
 const purchasesFields = document.getElementById('purchasesFields');
@@ -214,7 +252,6 @@ const ratingInputGroup = document.getElementById('ratingInputGroup');
 const itemScoreInput = document.getElementById('itemScoreInput');
 const itemUnplayedCheckbox = document.getElementById('itemUnplayedCheckbox');
 const itemPrivateComment = document.getElementById('itemPrivateComment');
-const existingTitlesList = document.getElementById('existingTitlesList');
 
 let itemIsbnInput = document.getElementById('itemIsbn');
 let fetchIsbnBtn = document.getElementById('fetchIsbnBtn');
@@ -365,6 +402,29 @@ export function initModals(appCallbacks) {
   callbacks = { ...callbacks, ...appCallbacks };
 
   ensureIsbnFieldExists();
+
+  setupAutocomplete(
+    itemTitle,
+    titleAutocompleteList,
+    () => [...new Set(appData.items.map(i => i.title).filter(Boolean))].sort(),
+    (selectedTitle) => {
+      const matched = appData.items.find(i => i.title.toLowerCase() === selectedTitle.toLowerCase());
+      if (matched && matched.category) {
+        categorySelect.value = matched.category;
+        updateFormCategoryContext(matched.category);
+      }
+      if (matched && matched.groupName && itemGroupName && !itemGroupName.value) {
+        itemGroupName.value = matched.groupName;
+      }
+    }
+  );
+
+  setupAutocomplete(
+    itemGroupName,
+    groupAutocompleteList,
+    () => [...new Set(appData.items.map(i => (i.groupName || '').trim()).filter(Boolean))].sort(),
+    null
+  );
 
   if (openModalBtn) openModalBtn.addEventListener('click', openCreateModal);
   if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
@@ -709,26 +769,6 @@ export function populateFormCategories(selectedCategory = null) {
     .join('') + `<option value="__NEW_CATEGORY__">+ Nuova categoria...</option>`;
 }
 
-export function updateAutoCompletionList() {
-  const uniqueTitles = [...new Set(appData.items.map(i => i.title))];
-  existingTitlesList.innerHTML = '';
-  uniqueTitles.forEach(t => {
-    const opt = document.createElement('option');
-    opt.value = t;
-    existingTitlesList.appendChild(opt);
-  });
-
-  if (existingGroupsList) {
-    const uniqueGroups = [...new Set(appData.items.map(i => (i.groupName || '').trim()).filter(Boolean))];
-    existingGroupsList.innerHTML = '';
-    uniqueGroups.forEach(g => {
-      const opt = document.createElement('option');
-      opt.value = g;
-      existingGroupsList.appendChild(opt);
-    });
-  }
-}
-
 export function adjustModalFields(set) {
   purchasesFields.style.display = 'flex';
   dateGroupWrapper.style.display = (set === 'Acquisti') ? 'flex' : 'none';
@@ -759,7 +799,6 @@ export function openCreateModalWithTitle(initialTitle) {
 
   const defaultCat = getLastScanCategory((state.activeCategory !== 'Tutte') ? state.activeCategory : (appData.categories[0] || 'Manga'));
   populateFormCategories(defaultCat);
-  updateAutoCompletionList();
   updateFormCategoryContext(defaultCat);
 
   const defaultSet = state.activeSet === 'Voti' ? 'Posseduti' : state.activeSet;
@@ -779,7 +818,6 @@ export function openEditModal(item) {
   formDeleteBtn.style.display = 'inline-flex';
 
   populateFormCategories(item.category || 'Generale');
-  updateAutoCompletionList();
   updateFormCategoryContext(item.category || 'Generale');
 
   itemTitle.value = item.title;
@@ -817,6 +855,8 @@ export function closeModal() {
   itemForm.reset();
   editItemId.value = '';
   if (itemIsbnInput) itemIsbnInput.value = '';
+  if (titleAutocompleteList) titleAutocompleteList.classList.remove('open');
+  if (groupAutocompleteList) groupAutocompleteList.classList.remove('open');
 }
 
 async function handleSingleItemSubmit(e) {
