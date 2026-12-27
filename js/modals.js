@@ -195,6 +195,8 @@ const itemForm = document.getElementById('itemForm');
 const editItemId = document.getElementById('editItemId');
 const formDeleteBtn = document.getElementById('formDeleteBtn');
 const itemTitle = document.getElementById('itemTitle');
+const itemGroupName = document.getElementById('itemGroupName');
+const existingGroupsList = document.getElementById('existingGroupsList');
 const targetSet = document.getElementById('targetSet');
 const categorySelect = document.getElementById('categorySelect');
 const purchasesFields = document.getElementById('purchasesFields');
@@ -715,6 +717,16 @@ export function updateAutoCompletionList() {
     opt.value = t;
     existingTitlesList.appendChild(opt);
   });
+
+  if (existingGroupsList) {
+    const uniqueGroups = [...new Set(appData.items.map(i => (i.groupName || '').trim()).filter(Boolean))];
+    existingGroupsList.innerHTML = '';
+    uniqueGroups.forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g;
+      existingGroupsList.appendChild(opt);
+    });
+  }
 }
 
 export function adjustModalFields(set) {
@@ -737,6 +749,7 @@ export function openCreateModalWithTitle(initialTitle) {
 
   if (itemIsbnInput) itemIsbnInput.value = '';
   if (itemCoverUrl) itemCoverUrl.value = '';
+  if (itemGroupName) itemGroupName.value = '';
   if (itemPrivateComment) itemPrivateComment.value = '';
 
   itemScoreInput.disabled = false;
@@ -770,6 +783,7 @@ export function openEditModal(item) {
   updateFormCategoryContext(item.category || 'Generale');
 
   itemTitle.value = item.title;
+  if (itemGroupName) itemGroupName.value = item.groupName || '';
   const normalizedSet = item.set === 'Voti' ? 'Posseduti' : item.set;
   targetSet.value = normalizedSet;
   adjustModalFields(normalizedSet);
@@ -810,6 +824,7 @@ async function handleSingleItemSubmit(e) {
 
   const idToEdit = editItemId.value;
   let title = itemTitle.value.trim();
+  const groupName = itemGroupName ? itemGroupName.value.trim() : '';
   const set = targetSet.value;
   let category = categorySelect.value;
   const isbn = itemIsbnInput ? itemIsbnInput.value.replace(/[-\s]/g, '').trim() || null : null;
@@ -861,6 +876,7 @@ async function handleSingleItemSubmit(e) {
     if (existing) {
       const prev = { ...existing };
       existing.title = title;
+      existing.groupName = groupName;
       existing.set = set;
       existing.category = category;
       existing.date = date;
@@ -875,11 +891,18 @@ async function handleSingleItemSubmit(e) {
       existing.privateComment = privateComment;
       finalItem = existing;
       pushHistoryAction({ type: 'UPDATE', prev, next: { ...existing } });
+
+      appData.items.forEach(other => {
+        if (other.id !== existing.id && other.title.trim().toLowerCase() === title.toLowerCase() && (other.category || 'Generale') === category) {
+          other.groupName = groupName;
+        }
+      });
     }
   } else {
     finalItem = {
       id: generateUniqueId(),
       title,
+      groupName,
       set,
       category,
       date,
@@ -1112,6 +1135,7 @@ async function handleBatchSubmit(e) {
     createdItems.push({
       id: generateUniqueId(),
       title,
+      groupName: '',
       set,
       category: cat,
       date: null,
@@ -1391,6 +1415,7 @@ function handleExportJson() {
     .map(item => ({
       id: item.id,
       title: item.title,
+      groupName: item.groupName || '',
       targetSet: item.set === 'Voti' ? 'Posseduti' : item.set,
       category: item.category || 'Generale',
       date: item.date || null,
@@ -1410,7 +1435,7 @@ function handleExportJson() {
     }));
 
   const exportPayload = {
-    appVersion: '5.0',
+    appVersion: '5.1',
     exportedAt: new Date().toISOString(),
     exportedBySet: [...new Set(selectedSets.map(s => s === 'Voti' ? 'Posseduti' : s))],
     categoriesList: appData.categories,
@@ -1510,6 +1535,7 @@ function handleImportJson(e) {
         const newItem = {
           id: generateUniqueId(),
           title,
+          groupName: incoming.groupName || incoming.group_name || '',
           set: target,
           category,
           date: incoming.date || null,
