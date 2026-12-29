@@ -4,6 +4,8 @@ import {
   initAuth,
   setCloudStatus,
   syncItemToSupabase,
+  syncBatchItemsToSupabase,
+  syncCategoriesToSupabase,
   deleteItemFromSupabase,
   setupRealtimeSubscriptions,
   formatRowToItem,
@@ -606,6 +608,84 @@ if (historyMenuBtn) {
   });
 }
 
+async function autoSyncSteamLibrary(force = false) {
+  const LAST_SYNC_KEY = 'myliste_last_steam_sync';
+  const COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 ore
+
+  const lastSync = Number(localStorage.getItem(LAST_SYNC_KEY) || 0);
+  if (!force && (Date.now() - lastSync) < COOLDOWN_MS) {
+    return;
+  }
+
+  try {
+    const res = await fetch('https://weathered-salad-0133.valentegabriele00.workers.dev/?steam_library=1');
+    if (!res.ok) return;
+
+    const data = await res.json();
+    const games = data?.games || [];
+    if (!games.length) return;
+
+    localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
+
+    if (!appData.categories.includes('Videogiochi')) {
+      appData.categories.push('Videogiochi');
+      syncCategoriesToSupabase(appData.categories);
+    }
+
+    const existingTitles = new Set(
+      appData.items
+        .filter(i => /videogioc|game/i.test(i.category || ''))
+        .map(i => (i.title || '').trim().toLowerCase())
+    );
+
+    const newItems = [];
+
+    for (const game of games) {
+      const cleanName = (game.name || '').trim();
+      if (!cleanName || existingTitles.has(cleanName.toLowerCase())) continue;
+
+      const isUnplayed = (game.playtimeMinutes || 0) === 0;
+      const newItem = {
+        id: generateUniqueId(),
+        title: cleanName,
+        groupName: '',
+        set: 'Posseduti',
+        category: 'Videogiochi',
+        date: null,
+        number: null,
+        isbn: null,
+        coverUrl: game.coverUrl || '',
+        rating: null,
+        unplayed: isUnplayed,
+        purchased: true,
+        completed: false,
+        isRead: false,
+        isVariant: false,
+        missingGapNotice: null,
+        readingChapter: '',
+        privateComment: game.playtimeMinutes > 0
+          ? `Tempo di gioco Steam: ${(game.playtimeMinutes / 60).toFixed(1)}h`
+          : '',
+        createdAt: new Date().toISOString()
+      };
+
+      appData.items.unshift(newItem);
+      newItems.push(newItem);
+      existingTitles.add(cleanName.toLowerCase());
+    }
+
+    if (newItems.length > 0) {
+      saveData();
+      updateCategoryDropdown();
+      renderList();
+      await syncBatchItemsToSupabase(newItems);
+      showToastNotice(`Sincronizzati ${newItems.length} nuovi giochi da Steam!`);
+    }
+  } catch (err) {
+    console.warn('Auto-sync Steam fallito:', err);
+  }
+}
+
 async function fetchDataFromSupabase() {
   if (!supabaseClient || !currentUser) return;
   try {
@@ -626,6 +706,11 @@ async function fetchDataFromSupabase() {
     updateCategoryDropdown();
     renderList();
     await flushSyncQueue();
+
+    // Auto-sync Steam in background (al massimo una volta ogni 12 ore)
+    setTimeout(() => {
+      autoSyncSteamLibrary(false);
+    }, 2000);
   } catch (err) {
     console.error('Errore recupero dati Supabase:', err);
     setCloudStatus('error');
