@@ -66,6 +66,7 @@ const goToCategoriesBtn = document.getElementById('goToCategoriesBtn');
 const goToExportBtn = document.getElementById('goToExportBtn');
 const goToImportBtn = document.getElementById('goToImportBtn');
 const goToResetBtn = document.getElementById('goToResetBtn');
+const syncSteamLibraryBtn = document.getElementById('syncSteamLibraryBtn');
 const manageCatList = document.getElementById('manageCatList');
 const newCatManageInput = document.getElementById('newCatManageInput');
 const addCatManageBtn = document.getElementById('addCatManageBtn');
@@ -104,6 +105,7 @@ export function initSettingsModals(appCallbacks) {
   if (goToExportBtn) goToExportBtn.addEventListener('click', () => showSettingsView('export'));
   if (goToImportBtn) goToImportBtn.addEventListener('click', () => showSettingsView('import'));
   if (goToResetBtn) goToResetBtn.addEventListener('click', () => showSettingsView('reset'));
+  if (syncSteamLibraryBtn) syncSteamLibraryBtn.addEventListener('click', handleManualSteamSync);
   if (settingsModalBackdrop) {
     settingsModalBackdrop.addEventListener('click', (e) => {
       if (e.target === settingsModalBackdrop) closeSettingsModal();
@@ -117,6 +119,96 @@ export function initSettingsModals(appCallbacks) {
   if (confirmFactoryResetBtn) confirmFactoryResetBtn.addEventListener('click', handleFactoryReset);
 
   ensureCsvExportButton();
+}
+
+async function handleManualSteamSync() {
+  if (!syncSteamLibraryBtn) return;
+  syncSteamLibraryBtn.disabled = true;
+  const titleEl = syncSteamLibraryBtn.querySelector('.menu-item-title');
+  const descEl = syncSteamLibraryBtn.querySelector('.menu-item-desc');
+  const origTitle = titleEl ? titleEl.textContent : '';
+  const origDesc = descEl ? descEl.textContent : '';
+  if (titleEl) titleEl.textContent = 'Sincronizzazione in corso...';
+  if (descEl) descEl.textContent = 'Recupero libreria da Steam...';
+
+  try {
+    const res = await fetch('https://weathered-salad-0133.valentegabriele00.workers.dev/?steam_library=1');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const data = await res.json();
+    const games = data?.games || [];
+
+    if (!games.length) {
+      callbacks.showToastNotice('Nessun gioco trovato nella libreria Steam.');
+      return;
+    }
+
+    localStorage.setItem('myliste_last_steam_sync', String(Date.now()));
+
+    if (!appData.categories.includes('Videogiochi')) {
+      appData.categories.push('Videogiochi');
+      syncCategoriesToSupabase(appData.categories);
+    }
+
+    const existingTitles = new Set(
+      appData.items
+        .filter(i => /videogioc|game/i.test(i.category || ''))
+        .map(i => (i.title || '').trim().toLowerCase())
+    );
+
+    const newItems = [];
+
+    for (const game of games) {
+      const cleanName = (game.name || '').trim();
+      if (!cleanName || existingTitles.has(cleanName.toLowerCase())) continue;
+
+      const isUnplayed = (game.playtimeMinutes || 0) === 0;
+      const newItem = {
+        id: generateUniqueId(),
+        title: cleanName,
+        groupName: '',
+        set: 'Posseduti',
+        category: 'Videogiochi',
+        date: null,
+        number: null,
+        isbn: null,
+        coverUrl: game.coverUrl || '',
+        rating: null,
+        unplayed: isUnplayed,
+        purchased: true,
+        completed: false,
+        isRead: false,
+        isVariant: false,
+        missingGapNotice: null,
+        readingChapter: '',
+        privateComment: game.playtimeMinutes > 0
+          ? `Tempo di gioco Steam: ${(game.playtimeMinutes / 60).toFixed(1)}h`
+          : '',
+        createdAt: new Date().toISOString()
+      };
+
+      appData.items.unshift(newItem);
+      newItems.push(newItem);
+      existingTitles.add(cleanName.toLowerCase());
+    }
+
+    if (newItems.length > 0) {
+      saveData();
+      callbacks.updateCategoryDropdown();
+      callbacks.renderList();
+      await syncBatchItemsToSupabase(newItems);
+      callbacks.showToastNotice(`Importati ${newItems.length} nuovi giochi da Steam!`);
+    } else {
+      callbacks.showToastNotice('Tutti i giochi Steam sono già presenti in collezione.');
+    }
+  } catch (err) {
+    console.error('Errore sync Steam:', err);
+    callbacks.showToastNotice('Errore durante la sincronizzazione con Steam.');
+  } finally {
+    syncSteamLibraryBtn.disabled = false;
+    if (titleEl) titleEl.textContent = origTitle;
+    if (descEl) descEl.textContent = origDesc;
+  }
 }
 
 function ensureCsvExportButton() {
