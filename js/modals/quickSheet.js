@@ -17,7 +17,10 @@ import {
   renderRatingRingHtml
 } from '../ui.js';
 
-import { escapeHtml } from '../scanner.js';
+import {
+  escapeHtml,
+  searchCoverByTitle
+} from '../scanner.js';
 import { openMangaShelf3D } from '../shelf.js';
 import {
   showCustomConfirm,
@@ -157,15 +160,33 @@ export function initQuickSheetModal(appCallbacks) {
     quickEditCoverBtn.addEventListener('click', async () => {
       if (!state.currentActiveSeries) return;
       const item = state.currentActiveSeries.representativeItem;
-      const nextUrl = await showCustomPrompt(
+      const inputVal = await showCustomPrompt(
         'Copertina',
-        'Incolla l\'URL dell\'immagine di copertina (lascia vuoto per rimuoverla):',
-        item.coverUrl || '',
-        'https://...'
+        'Scrivi il titolo ufficiale per cercare la copertina online, oppure incolla un URL https://... (vuoto per rimuoverla):',
+        item.title || '',
+        'es. Cyberpunk 2077 o https://...'
       );
-      if (nextUrl === null) return;
+      if (inputVal === null) return;
+
+      const trimmed = inputVal.trim();
+      let newCoverUrl = '';
+
+      if (!trimmed) {
+        newCoverUrl = '';
+      } else if (/^https?:\/\//i.test(trimmed)) {
+        newCoverUrl = trimmed;
+      } else {
+        callbacks.showToastNotice(`Ricerca copertina per "${trimmed}"...`);
+        const foundCover = await searchCoverByTitle(trimmed, item.category || 'Generale');
+        if (!foundCover) {
+          callbacks.showToastNotice(`Nessuna copertina trovata per "${trimmed}"`);
+          return;
+        }
+        newCoverUrl = foundCover;
+      }
+
       const prev = { ...item };
-      item.coverUrl = nextUrl.trim();
+      item.coverUrl = newCoverUrl;
       pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
       saveData();
       syncQuickSheetVisuals(item);
