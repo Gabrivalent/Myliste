@@ -7,11 +7,13 @@ import {
 
 import {
   syncItemToSupabase,
+  syncBatchItemsToSupabase,
   deleteItemFromSupabase
 } from '../supabase.js';
 
 import {
   getCategoryColor,
+  getCategoryConfig,
   cleanVolumeNumber,
   getCoverFallbackText,
   renderRatingRingHtml
@@ -59,6 +61,38 @@ const quickDeleteBtn = document.getElementById('quickDeleteBtn');
 
 let quickCommentTimer = null;
 
+function getSeriesItems(series) {
+  if (!series) return [];
+  if (Array.isArray(series.allVolumes) && series.allVolumes.length > 0) {
+    return series.allVolumes;
+  }
+  return series.representativeItem ? [series.representativeItem] : [];
+}
+
+async function applySharedUpdateToSeries(series, updaterFn, recordHistory = true) {
+  const items = getSeriesItems(series);
+  if (items.length === 0) return;
+
+  const rep = series.representativeItem;
+  const prevRep = { ...rep };
+
+  items.forEach(it => updaterFn(it));
+
+  if (recordHistory) {
+    pushHistoryAction({ type: 'UPDATE', prev: prevRep, next: { ...rep } });
+  }
+
+  saveData();
+  syncQuickSheetVisuals(rep);
+  callbacks.renderList();
+
+  if (items.length > 1) {
+    await syncBatchItemsToSupabase(items);
+  } else {
+    await syncItemToSupabase(rep, saveData);
+  }
+}
+
 export function initQuickSheetModal(appCallbacks) {
   callbacks = { ...callbacks, ...appCallbacks };
 
@@ -73,29 +107,23 @@ export function initQuickSheetModal(appCallbacks) {
     quickStatusPills.querySelectorAll('.quick-status-pill').forEach(btn => {
       btn.addEventListener('click', async () => {
         if (!state.currentActiveSeries) return;
-        const item = state.currentActiveSeries.representativeItem;
         const status = btn.dataset.status;
-        const prev = { ...item };
 
-        if (status === 'Completato') {
-          item.completed = true;
-          item.isRead = true;
-          item.unplayed = false;
-        } else if (status === 'In corso') {
-          item.completed = false;
-          item.isRead = false;
-          item.unplayed = false;
-        } else if (status === 'Da iniziare') {
-          item.completed = false;
-          item.isRead = false;
-          item.unplayed = true;
-        }
-
-        pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
-        saveData();
-        syncQuickSheetVisuals(item);
-        callbacks.renderList();
-        await syncItemToSupabase(item, saveData);
+        await applySharedUpdateToSeries(state.currentActiveSeries, (it) => {
+          if (status === 'Completato') {
+            it.completed = true;
+            it.isRead = true;
+            it.unplayed = false;
+          } else if (status === 'In corso') {
+            it.completed = false;
+            it.isRead = false;
+            it.unplayed = false;
+          } else if (status === 'Da iniziare') {
+            it.completed = false;
+            it.isRead = false;
+            it.unplayed = true;
+          }
+        });
       });
     });
   }
@@ -109,49 +137,46 @@ export function initQuickSheetModal(appCallbacks) {
     });
     quickRatingSlider.addEventListener('change', async () => {
       if (!state.currentActiveSeries) return;
-      const item = state.currentActiveSeries.representativeItem;
       const val = Math.max(0, Math.min(100, parseInt(quickRatingSlider.value, 10) || 0));
-      const prev = { ...item };
-      item.rating = val;
-      item.unplayed = false;
-      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
-      saveData();
-      syncQuickSheetVisuals(item);
-      callbacks.renderList();
-      await syncItemToSupabase(item, saveData);
+      await applySharedUpdateToSeries(state.currentActiveSeries, (it) => {
+        it.rating = val;
+        it.unplayed = false;
+      });
     });
   }
 
   if (quickRatingNumber) {
     quickRatingNumber.addEventListener('change', async () => {
       if (!state.currentActiveSeries) return;
-      const item = state.currentActiveSeries.representativeItem;
-      const prev = { ...item };
-      if (quickRatingNumber.value === '') {
-        item.rating = null;
-      } else {
-        const val = Math.max(0, Math.min(100, parseInt(quickRatingNumber.value, 10) || 0));
-        item.rating = val;
-        item.unplayed = false;
-      }
-      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
-      saveData();
-      syncQuickSheetVisuals(item);
-      callbacks.renderList();
-      await syncItemToSupabase(item, saveData);
+      const rawVal = quickRatingNumber.value;
+      await applySharedUpdateToSeries(state.currentActiveSeries, (it) => {
+        if (rawVal === '') {
+          it.rating = null;
+        } else {
+          it.rating = Math.max(0, Math.min(100, parseInt(rawVal, 10) || 0));
+          it.unplayed = false;
+        }
+      });
     });
   }
 
   if (quickPrivateCommentInput) {
     quickPrivateCommentInput.addEventListener('input', () => {
       if (!state.currentActiveSeries) return;
-      const item = state.currentActiveSeries.representativeItem;
-      item.privateComment = quickPrivateCommentInput.value;
+      const newComment = quickPrivateCommentInput.value;
+      const items = getSeriesItems(state.currentActiveSeries);
+      items.forEach(it => {
+        it.privateComment = newComment;
+      });
       saveData();
       if (quickCommentTimer) clearTimeout(quickCommentTimer);
       quickCommentTimer = setTimeout(async () => {
         callbacks.renderList();
-        await syncItemToSupabase(item, saveData);
+        if (items.length > 1) {
+          await syncBatchItemsToSupabase(items);
+        } else if (items[0]) {
+          await syncItemToSupabase(items[0], saveData);
+        }
       }, 450);
     });
   }
@@ -185,14 +210,10 @@ export function initQuickSheetModal(appCallbacks) {
         newCoverUrl = foundCover;
       }
 
-      const prev = { ...item };
-      item.coverUrl = newCoverUrl;
-      pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
-      saveData();
-      syncQuickSheetVisuals(item);
-      callbacks.renderList();
-      await syncItemToSupabase(item, saveData);
-      callbacks.showToastNotice('Copertina aggiornata');
+      await applySharedUpdateToSeries(state.currentActiveSeries, (it) => {
+        it.coverUrl = newCoverUrl;
+      });
+      callbacks.showToastNotice('Copertina aggiornata su tutta la serie');
     });
   }
 
@@ -220,7 +241,7 @@ export function initQuickSheetModal(appCallbacks) {
     quickChapPlusBtn.addEventListener('click', async () => {
       if (!state.currentActiveSeries) return;
       const item = state.currentActiveSeries.representativeItem;
-      await updateChapterStep(item.id, 1);
+      await updateChapterStep(item.id, 1, state.currentActiveSeries);
       quickChapValue.textContent = item.readingChapter || '0';
     });
   }
@@ -229,7 +250,7 @@ export function initQuickSheetModal(appCallbacks) {
     quickChapMinusBtn.addEventListener('click', async () => {
       if (!state.currentActiveSeries) return;
       const item = state.currentActiveSeries.representativeItem;
-      await updateChapterStep(item.id, -1);
+      await updateChapterStep(item.id, -1, state.currentActiveSeries);
       quickChapValue.textContent = item.readingChapter || '0';
     });
   }
@@ -247,9 +268,10 @@ export function initQuickSheetModal(appCallbacks) {
   if (quickOpenFullEditBtn) {
     quickOpenFullEditBtn.addEventListener('click', () => {
       if (!state.currentActiveSeries) return;
-      const item = state.currentActiveSeries.representativeItem;
+      const activeSeries = state.currentActiveSeries;
+      const item = activeSeries.representativeItem;
       closeQuickActionSheet();
-      callbacks.openEditModal(item);
+      callbacks.openEditModal(item, { scope: 'series', series: activeSeries });
     });
   }
 
@@ -300,29 +322,30 @@ function syncQuickSheetVisuals(item) {
 export function openQuickActionSheet(series) {
   state.currentActiveSeries = series;
   const item = series.representativeItem;
-  const cat = (item.category || '').toLowerCase();
-  const isNoVolMedia = /videogioc|game|film/.test(cat);
-  const isSeriesOrAnime = /serie|anime/.test(cat);
+  const cfg = getCategoryConfig(item.category);
 
   quickSheetTitle.textContent = item.title;
   const cleanNum = cleanVolumeNumber(series.maxNumber || item.number);
   if (quickSheetSubtitle) {
-    quickSheetSubtitle.textContent = isNoVolMedia
-      ? (cleanNum || item.category || '')
-      : (cleanNum ? `#${cleanNum}` : (item.category || ''));
+    if (!cfg.showVolume) {
+      quickSheetSubtitle.textContent = item.category || '';
+    } else {
+      quickSheetSubtitle.textContent = cleanNum ? `#${cleanNum}` : (item.category || '');
+    }
   }
 
-  // Adatta gli stepper in base alla categoria
   const steppersGrid = quickVolValue ? quickVolValue.closest('.quick-steppers-grid') : null;
   if (steppersGrid) {
-    steppersGrid.style.display = isNoVolMedia ? 'none' : '';
-    const labels = steppersGrid.querySelectorAll('.quick-step-label');
-    if (isSeriesOrAnime && labels.length >= 2) {
-      labels[0].textContent = 'Stagione';
-      labels[1].textContent = 'Episodio';
-    } else if (labels.length >= 2) {
-      labels[0].textContent = 'Numero / Vol.';
-      labels[1].textContent = 'Capitolo / Progresso';
+    const showAnyStepper = cfg.showVolume || cfg.showChapter;
+    steppersGrid.style.display = showAnyStepper ? '' : 'none';
+    const boxes = steppersGrid.querySelectorAll('.quick-step-box');
+    if (boxes.length >= 2) {
+      boxes[0].style.display = cfg.showVolume ? '' : 'none';
+      boxes[1].style.display = cfg.showChapter ? '' : 'none';
+      const label0 = boxes[0].querySelector('.quick-step-label');
+      const label1 = boxes[1].querySelector('.quick-step-label');
+      if (label0) label0.textContent = cfg.volumeLabel;
+      if (label1) label1.textContent = cfg.chapterLabel;
     }
   }
 
@@ -333,8 +356,7 @@ export function openQuickActionSheet(series) {
   }
 
   if (quickOpenShelfBtn) {
-    const isShelfCat = /manga|comic|fumett|libr/i.test(item.category || '');
-    quickOpenShelfBtn.style.display = isShelfCat ? 'flex' : 'none';
+    quickOpenShelfBtn.style.display = cfg.showShelf3D ? 'flex' : 'none';
   }
 
   syncQuickSheetVisuals(item);
@@ -346,7 +368,7 @@ export function closeQuickActionSheet() {
   state.currentActiveSeries = null;
 }
 
-export async function updateChapterStep(itemId, delta) {
+export async function updateChapterStep(itemId, delta, series = null) {
   const item = appData.items.find(i => i.id === itemId);
   if (!item) return;
 
@@ -363,11 +385,19 @@ export async function updateChapterStep(itemId, delta) {
     updatedString = String(nextVal);
   }
 
-  item.readingChapter = updatedString;
+  const targetItems = series ? getSeriesItems(series) : [item];
+  targetItems.forEach(it => {
+    it.readingChapter = updatedString;
+  });
+
   pushHistoryAction({ type: 'UPDATE', prev, next: { ...item } });
 
   saveData();
-  await syncItemToSupabase(item, saveData);
+  if (targetItems.length > 1) {
+    await syncBatchItemsToSupabase(targetItems);
+  } else {
+    await syncItemToSupabase(item, saveData);
+  }
   callbacks.renderList();
 }
 
@@ -404,7 +434,7 @@ export async function handleDeletePossedutiPrompt(series) {
   if (!result) return;
 
   if (result.action === 'EDIT' && result.item) {
-    callbacks.openEditModal(result.item);
+    callbacks.openEditModal(result.item, { scope: 'single' });
   } else if (result.action === 'DELETE_ONE' && result.item) {
     callbacks.deleteItemWithUndo(result.item);
   } else if (result.action === 'ALL') {
