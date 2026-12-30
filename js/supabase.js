@@ -303,7 +303,13 @@ export function setupRealtimeSubscriptions(appData, callbacks) {
 export async function initAuth(callbacks) {
   if (!window.supabase) return;
 
-  supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+  supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
+    global: {
+      headers: {
+        apikey: SUPABASE_CONFIG.anonKey
+      }
+    }
+  });
 
   supabaseClient.auth.onAuthStateChange((event, session) => {
     if (session && session.user) {
