@@ -6,6 +6,7 @@ import {
 
 import {
   getCategoryColor,
+  getCategoryConfig,
   getTodayString,
   getMonthYearTitle,
   calculateMissingGaps,
@@ -373,10 +374,9 @@ function renderPossedutiAggregatedLayout(items) {
 
   seriesMap.forEach((vols) => {
     const regularVols = vols.filter(v => !v.isVariant);
-    const isMediaNoVol = vols.every(v => /videogioc|game|film/i.test(v.category || ''));
+    const catCfg = getCategoryConfig(vols[0]?.category);
+    const isMediaNoVol = !catCfg.showVolume;
 
-    // Per Videogiochi/Film dà priorità a quello con copertina / ore Steam o più recente;
-    // per Manga/Libri/Serie ordina per numero di volume crescente
     if (isMediaNoVol) {
       regularVols.sort((a, b) => {
         const aSteam = /steam|tempo di gioco/i.test(a.privateComment || '') ? 1 : 0;
@@ -407,7 +407,7 @@ function renderPossedutiAggregatedLayout(items) {
     const groupItem = vols.find(v => v.groupName && v.groupName.trim());
     const resolvedGroupName = groupItem ? groupItem.groupName.trim() : '';
 
-    const missingGaps = isMediaNoVol ? [] : calculateMissingGaps(regularVols);
+    const missingGaps = catCfg.calcGaps ? calculateMissingGaps(regularVols) : [];
     const maxNumClean = cleanVolumeNumber(highestVolItem.number);
 
     aggregatedSeriesList.push({
