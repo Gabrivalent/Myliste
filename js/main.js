@@ -63,6 +63,12 @@ import {
   closeGroupModal
 } from './render/list.js';
 
+import {
+  mountCarteSection,
+  unmountCarteSection,
+  refreshCarteSection
+} from './carte/carteView.js';
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch((err) => {
@@ -73,7 +79,11 @@ if ('serviceWorker' in navigator) {
 
 window.addEventListener('online', async () => {
   await flushSyncQueue();
-  renderList();
+  if (state.activeSet === 'Carte') {
+    await refreshCarteSection(true);
+  } else {
+    renderList();
+  }
 });
 
 const categoryFilter = document.getElementById('categoryFilter');
@@ -82,6 +92,14 @@ const setTabs = document.getElementById('setTabs');
 const toggleSortBtn = document.getElementById('toggleSortBtn');
 const sortIndicatorText = document.getElementById('sortIndicatorText');
 const autoFetchCoversBtn = document.getElementById('autoFetchCoversBtn');
+
+const topAppBar = document.querySelector('.top-app-bar');
+const timeFilterRowEl = document.getElementById('timeFilterRow');
+const contentListEl = document.getElementById('contentList');
+const purchasedSectionEl = document.getElementById('purchasedSection');
+const sidebarCategoryBlock = document.getElementById('sidebarCategoryBlock');
+const openModalBtnEl = document.getElementById('openModalBtn');
+const carteRoot = document.getElementById('carteRoot');
 
 const seriesSearchInput = document.getElementById('seriesSearchInput');
 const clearSearchBtn = document.getElementById('clearSearchBtn');
@@ -120,6 +138,32 @@ const authErrorMsg = document.getElementById('authErrorMsg');
 const logoutBtn = document.getElementById('logoutBtn');
 
 let isBatchFetchingCovers = false;
+
+function applyActiveSectionLayout() {
+  const isCarte = state.activeSet === 'Carte';
+  const isLoggedIn = Boolean(appContent && appContent.style.display !== 'none');
+
+  if (isCarte) {
+    document.querySelector('.alphabet-jump-rail')?.remove();
+    if (topAppBar) topAppBar.style.display = 'none';
+    if (timeFilterRowEl) timeFilterRowEl.style.display = 'none';
+    if (contentListEl) contentListEl.style.display = 'none';
+    if (purchasedSectionEl) purchasedSectionEl.style.display = 'none';
+    if (sidebarCategoryBlock) sidebarCategoryBlock.style.display = 'none';
+    if (openModalBtnEl) openModalBtnEl.style.display = 'none';
+    if (carteRoot) carteRoot.style.display = 'block';
+    mountCarteSection({ onToast: showToastNotice });
+  } else {
+    unmountCarteSection();
+    if (carteRoot) carteRoot.style.display = 'none';
+    if (topAppBar) topAppBar.style.display = '';
+    if (contentListEl) contentListEl.style.display = '';
+    if (sidebarCategoryBlock) sidebarCategoryBlock.style.display = '';
+    if (openModalBtnEl) openModalBtnEl.style.display = isLoggedIn ? 'flex' : 'none';
+    updateFilterBarChips();
+    renderList();
+  }
+}
 
 if (toggleSidebarBtn && twitchSidebar) {
   toggleSidebarBtn.addEventListener('click', () => {
@@ -244,8 +288,7 @@ if (setTabs) {
     localStorage.setItem('pref_time_filter', 'all');
 
     sortIndicatorText.textContent = SORT_LABELS[getCurrentSortMode()] || 'Per Data';
-    updateFilterBarChips();
-    renderList();
+    applyActiveSectionLayout();
   });
 }
 
@@ -547,6 +590,7 @@ if (notificationsToggleCheckbox) {
 
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+    if (state.activeSet === 'Carte') return;
     if (e.key === 'z' || e.key === 'Z') {
       e.preventDefault();
       if (e.shiftKey) executeRedo(renderList, showToastNotice);
@@ -568,6 +612,17 @@ window.addEventListener('keydown', (e) => {
       closeQuickActionSheet();
       closeSettingsModal();
       closeGroupModal();
+    }
+    return;
+  }
+
+  if (state.activeSet === 'Carte') {
+    if (e.key === '/') {
+      const carteSearch = document.getElementById('carteSearchInput');
+      if (carteSearch) {
+        e.preventDefault();
+        carteSearch.focus();
+      }
     }
     return;
   }
@@ -610,7 +665,7 @@ if (historyMenuBtn) {
 
 async function autoSyncSteamLibrary(force = false) {
   const LAST_SYNC_KEY = 'myliste_last_steam_sync';
-  const COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 ore
+  const COOLDOWN_MS = 12 * 60 * 60 * 1000;
 
   const lastSync = Number(localStorage.getItem(LAST_SYNC_KEY) || 0);
   if (!force && (Date.now() - lastSync) < COOLDOWN_MS) {
@@ -677,7 +732,7 @@ async function autoSyncSteamLibrary(force = false) {
     if (newItems.length > 0) {
       saveData();
       updateCategoryDropdown();
-      renderList();
+      if (state.activeSet !== 'Carte') renderList();
       await syncBatchItemsToSupabase(newItems);
       showToastNotice(`Sincronizzati ${newItems.length} nuovi giochi da Steam!`);
     }
@@ -704,10 +759,12 @@ async function fetchDataFromSupabase() {
     setCloudStatus('online');
     saveData();
     updateCategoryDropdown();
-    renderList();
+    if (state.activeSet !== 'Carte') {
+      renderList();
+    }
     await flushSyncQueue();
+    await refreshCarteSection(true);
 
-    // Auto-sync Steam in background (al massimo una volta ogni 12 ore)
     setTimeout(() => {
       autoSyncSteamLibrary(false);
     }, 2000);
@@ -720,8 +777,7 @@ async function fetchDataFromSupabase() {
 function handleAuthSuccess(user) {
   if (authOverlay) authOverlay.style.display = 'none';
   if (appContent) appContent.style.display = 'flex';
-  const openModalBtn = document.getElementById('openModalBtn');
-  if (openModalBtn) openModalBtn.style.display = 'flex';
+  if (openModalBtnEl) openModalBtnEl.style.display = state.activeSet === 'Carte' ? 'none' : 'flex';
 
   if (accountUserEmail) accountUserEmail.textContent = user.email;
   if (currentAccountDisplay) currentAccountDisplay.textContent = user.email;
@@ -730,17 +786,17 @@ function handleAuthSuccess(user) {
   setupRealtimeSubscriptions(appData, {
     onDataChange: () => {
       saveData();
-      renderList();
+      if (state.activeSet !== 'Carte') renderList();
     }
   });
   checkAndTriggerTodayNotifications();
 }
 
 function handleAuthLogout() {
+  unmountCarteSection();
   if (authOverlay) authOverlay.style.display = 'flex';
   if (appContent) appContent.style.display = 'none';
-  const openModalBtn = document.getElementById('openModalBtn');
-  if (openModalBtn) openModalBtn.style.display = 'none';
+  if (openModalBtnEl) openModalBtnEl.style.display = 'none';
   setCloudStatus('offline');
 }
 
@@ -792,7 +848,6 @@ export function initApp() {
     b.setAttribute('aria-selected', String(isSelected));
   });
 
-  updateFilterBarChips();
   sortIndicatorText.textContent = SORT_LABELS[getCurrentSortMode()] || 'Per Data';
 
   if (state.isPurchasedSectionOpen) {
@@ -802,7 +857,7 @@ export function initApp() {
   }
 
   updateCategoryDropdown();
-  renderList();
+  applyActiveSectionLayout();
 }
 
 initListRenderer({
