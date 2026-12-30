@@ -14,7 +14,8 @@ import {
 
 import {
   cleanVolumeNumber,
-  formatDisplayTitle
+  formatDisplayTitle,
+  getCategoryConfig
 } from '../ui.js';
 
 import {
@@ -55,19 +56,26 @@ const targetSet = document.getElementById('targetSet');
 const categorySelect = document.getElementById('categorySelect');
 const purchasesFields = document.getElementById('purchasesFields');
 const dateGroupWrapper = document.getElementById('dateGroupWrapper');
+const numberGroupWrapper = document.getElementById('numberGroupWrapper');
 const itemDate = document.getElementById('itemDate');
 const itemNumber = document.getElementById('itemNumber');
 const itemNumberLabel = document.getElementById('itemNumberLabel');
 const itemCoverUrl = document.getElementById('itemCoverUrl');
+const itemCoverPreview = document.getElementById('itemCoverPreview');
 const variantGroupWrapper = document.getElementById('variantGroupWrapper');
 const itemVariantCheckbox = document.getElementById('itemVariantCheckbox');
 const completedGroupWrapper = document.getElementById('completedGroupWrapper');
 const itemCompletedCheckbox = document.getElementById('itemCompletedCheckbox');
 const itemReadCheckbox = document.getElementById('itemReadCheckbox');
+const itemReadLabel = document.getElementById('itemReadLabel');
 const ratingInputGroup = document.getElementById('ratingInputGroup');
 const itemScoreInput = document.getElementById('itemScoreInput');
 const itemUnplayedCheckbox = document.getElementById('itemUnplayedCheckbox');
 const itemPrivateComment = document.getElementById('itemPrivateComment');
+const isbnInputGroupWrapper = document.getElementById('isbnInputGroupWrapper');
+const itemIsbnInput = document.getElementById('itemIsbn');
+const fetchIsbnBtn = document.getElementById('fetchIsbnBtn');
+const startScanBtn = document.getElementById('startScanBtn');
 
 const batchModalBackdrop = document.getElementById('batchModalBackdrop');
 const openBatchTopBtn = document.getElementById('openBatchTopBtn');
@@ -81,35 +89,25 @@ const batchTargetSet = document.getElementById('batchTargetSet');
 const batchCategorySelect = document.getElementById('batchCategorySelect');
 const existingTitlesListBatch = document.getElementById('existingTitlesListBatch');
 
-let itemIsbnInput = document.getElementById('itemIsbn');
-let fetchIsbnBtn = document.getElementById('fetchIsbnBtn');
+let currentEditScope = 'single';
+let currentEditSeriesItems = null;
 
-function ensureIsbnFieldExists() {
-  if (itemIsbnInput) return;
-  itemIsbnInput = document.getElementById('itemIsbn');
-  if (itemIsbnInput) return;
+function updateCoverPreview(url) {
+  if (!itemCoverPreview) return;
+  const trimmed = (url || '').trim();
+  if (trimmed) {
+    itemCoverPreview.innerHTML = `<img src="${escapeHtml(trimmed)}" alt="Anteprima copertina" onerror="this.remove();">`;
+    itemCoverPreview.classList.add('has-img');
+  } else {
+    itemCoverPreview.innerHTML = `<span>Auto</span>`;
+    itemCoverPreview.classList.remove('has-img');
+  }
+}
 
-  const isbnGroup = document.createElement('div');
-  isbnGroup.className = 'input-group';
-  isbnGroup.id = 'isbnInputGroupWrapper';
-  isbnGroup.innerHTML = `
-    <label for="itemIsbn" style="display:flex; justify-content:space-between; align-items:center;">
-      <span>Codice ISBN</span>
-      <span style="font-size:0.72rem; color:var(--text-dim);">Opzionale (10 o 13 cifre)</span>
-    </label>
-    <div style="display:flex; gap:6px;">
-      <input type="text" id="itemIsbn" placeholder="es. 9788891234567" style="flex:1;">
-      <button type="button" id="fetchIsbnBtn" class="btn-secondary" style="padding:0 12px; font-size:0.8rem; white-space:nowrap;" title="Cerca informazioni da ISBN">
-        Cerca Info
-      </button>
-    </div>
-  `;
+export function initItemFormModal(appCallbacks) {
+  callbacks = { ...callbacks, ...appCallbacks };
 
-  if (itemTitle && itemTitle.parentElement) {
-    itemTitle.parentElement.insertAdjacentElement('afterend', isbnGroup);
-    itemIsbnInput = document.getElementById('itemIsbn');
-    fetchIsbnBtn = document.getElementById('fetchIsbnBtn');
-
+  if (fetchIsbnBtn && itemIsbnInput) {
     fetchIsbnBtn.addEventListener('click', async () => {
       const code = itemIsbnInput.value.replace(/[-\s]/g, '').trim();
       if (!code) {
@@ -127,6 +125,7 @@ function ensureIsbnFieldExists() {
           }
           if (result.coverUrl && itemCoverUrl && !itemCoverUrl.value) {
             itemCoverUrl.value = result.coverUrl;
+            updateCoverPreview(result.coverUrl);
           }
           if (result.category && !categorySelect.value) {
             categorySelect.value = result.category;
@@ -135,6 +134,7 @@ function ensureIsbnFieldExists() {
           callbacks.showToastNotice(`Trovato: "${result.title}"`);
         } else if (result && result.coverUrl && itemCoverUrl && !itemCoverUrl.value) {
           itemCoverUrl.value = result.coverUrl;
+          updateCoverPreview(result.coverUrl);
           callbacks.showToastNotice('Copertina recuperata da ISBN');
         } else {
           callbacks.showToastNotice('Nessun dato trovato per questo ISBN');
@@ -147,11 +147,10 @@ function ensureIsbnFieldExists() {
       }
     });
   }
-}
 
-export function initItemFormModal(appCallbacks) {
-  callbacks = { ...callbacks, ...appCallbacks };
-  ensureIsbnFieldExists();
+  if (itemCoverUrl) {
+    itemCoverUrl.addEventListener('input', () => updateCoverPreview(itemCoverUrl.value));
+  }
 
   setupAutocomplete(
     itemTitle,
@@ -210,8 +209,9 @@ export function initItemFormModal(appCallbacks) {
         categorySelect.value = matched.category;
         updateFormCategoryContext(matched.category);
       }
+      const cfg = getCategoryConfig(categorySelect.value);
       const numberMatch = val.match(/^(.*?)\s+#?(\d+)$/);
-      if (numberMatch && !itemNumber.value) {
+      if (cfg.showFormVolume && numberMatch && !itemNumber.value) {
         itemNumber.value = numberMatch[2];
       }
     });
@@ -274,25 +274,47 @@ export function initItemFormModal(appCallbacks) {
 }
 
 export function updateFormCategoryContext(category) {
-  const isComicOrManga = /manga|comic|fumett/i.test(category);
-  const isMediaOrMovie = /film|serie|videogioc/i.test(category);
+  const cfg = getCategoryConfig(category);
 
   if (variantGroupWrapper) {
-    variantGroupWrapper.style.display = isComicOrManga ? 'block' : 'none';
-    if (!isComicOrManga && itemVariantCheckbox) {
+    variantGroupWrapper.style.display = cfg.showVariant ? '' : 'none';
+    if (!cfg.showVariant && itemVariantCheckbox) {
       itemVariantCheckbox.checked = false;
     }
   }
 
-  if (itemNumberLabel && itemNumber) {
-    if (isMediaOrMovie) {
-      itemNumberLabel.textContent = 'Piattaforma / Formato';
-      itemNumber.placeholder = 'es. PC, PS5, Blu-Ray...';
-    } else {
-      itemNumberLabel.textContent = 'Numero / Vol.';
-      itemNumber.placeholder = 'Es. 15 (o vuoto se unico)';
+  if (numberGroupWrapper) {
+    numberGroupWrapper.style.display = cfg.showFormVolume ? 'flex' : 'none';
+    if (!cfg.showFormVolume && itemNumber) {
+      itemNumber.value = '';
     }
   }
+
+  if (itemNumberLabel && itemNumber) {
+    itemNumberLabel.textContent = cfg.volumeLabel;
+    itemNumber.placeholder = cfg.volumePlaceholder;
+  }
+
+  if (itemReadLabel) {
+    itemReadLabel.textContent = cfg.readLabel;
+  }
+
+  if (isbnInputGroupWrapper) {
+    isbnInputGroupWrapper.style.display = cfg.showIsbn ? '' : 'none';
+  }
+
+  if (startScanBtn) {
+    startScanBtn.style.display = cfg.showIsbn ? 'inline-flex' : 'none';
+  }
+
+  adjustPurchasesRowVisibility();
+}
+
+function adjustPurchasesRowVisibility() {
+  if (!purchasesFields) return;
+  const dateVisible = dateGroupWrapper && dateGroupWrapper.style.display !== 'none';
+  const numVisible = numberGroupWrapper && numberGroupWrapper.style.display !== 'none';
+  purchasesFields.style.display = (dateVisible || numVisible) ? 'flex' : 'none';
 }
 
 export function populateFormCategories(selectedCategory = null) {
@@ -303,10 +325,16 @@ export function populateFormCategories(selectedCategory = null) {
 }
 
 export function adjustModalFields(set) {
-  purchasesFields.style.display = 'flex';
-  dateGroupWrapper.style.display = (set === 'Acquisti') ? 'flex' : 'none';
-  completedGroupWrapper.style.display = (set === 'Acquisti' || set === 'Posseduti') ? 'block' : 'none';
-  ratingInputGroup.style.display = (set === 'Posseduti') ? 'block' : 'none';
+  if (dateGroupWrapper) {
+    dateGroupWrapper.style.display = (set === 'Acquisti') ? 'flex' : 'none';
+  }
+  if (completedGroupWrapper) {
+    completedGroupWrapper.style.display = (set === 'Acquisti' || set === 'Posseduti') ? '' : 'none';
+  }
+  if (ratingInputGroup) {
+    ratingInputGroup.style.display = (set === 'Posseduti') ? '' : 'none';
+  }
+  adjustPurchasesRowVisibility();
 }
 
 export function openCreateModal() {
@@ -314,7 +342,8 @@ export function openCreateModal() {
 }
 
 export function openCreateModalWithTitle(initialTitle) {
-  ensureIsbnFieldExists();
+  currentEditScope = 'single';
+  currentEditSeriesItems = null;
   modalTitle.textContent = 'Nuovo Elemento';
   editItemId.value = '';
   itemForm.reset();
@@ -322,6 +351,7 @@ export function openCreateModalWithTitle(initialTitle) {
 
   if (itemIsbnInput) itemIsbnInput.value = '';
   if (itemCoverUrl) itemCoverUrl.value = '';
+  updateCoverPreview('');
   if (itemGroupName) itemGroupName.value = '';
   if (itemPrivateComment) itemPrivateComment.value = '';
 
@@ -344,9 +374,17 @@ export function openCreateModalWithTitle(initialTitle) {
   itemTitle.focus();
 }
 
-export function openEditModal(item) {
-  ensureIsbnFieldExists();
-  modalTitle.textContent = 'Modifica Elemento';
+export function openEditModal(item, options = {}) {
+  const scope = options.scope || 'single';
+  currentEditScope = scope;
+  currentEditSeriesItems = (scope === 'series' && options.series && Array.isArray(options.series.allVolumes))
+    ? options.series.allVolumes
+    : null;
+
+  modalTitle.textContent = (scope === 'series' && currentEditSeriesItems && currentEditSeriesItems.length > 1)
+    ? `Modifica Serie (${currentEditSeriesItems.length} vol.)`
+    : 'Modifica Elemento';
+
   editItemId.value = item.id;
   formDeleteBtn.style.display = 'inline-flex';
 
@@ -361,9 +399,10 @@ export function openEditModal(item) {
 
   if (itemIsbnInput) itemIsbnInput.value = item.isbn || '';
   if (itemCoverUrl) itemCoverUrl.value = item.coverUrl || '';
+  updateCoverPreview(item.coverUrl || '');
   if (itemPrivateComment) itemPrivateComment.value = item.privateComment || '';
 
-  itemDate.value = item.date || '';
+  itemDate.value = normalizedSet === 'Acquisti' ? (item.date || '') : '';
   itemNumber.value = cleanVolumeNumber(item.number);
   itemCompletedCheckbox.checked = Boolean(item.completed);
   if (itemReadCheckbox) itemReadCheckbox.checked = Boolean(item.isRead);
@@ -387,7 +426,10 @@ export function closeModal() {
   modalBackdrop.classList.remove('active');
   itemForm.reset();
   editItemId.value = '';
+  currentEditScope = 'single';
+  currentEditSeriesItems = null;
   if (itemIsbnInput) itemIsbnInput.value = '';
+  updateCoverPreview('');
   if (titleAutocompleteList) titleAutocompleteList.classList.remove('open');
   if (groupAutocompleteList) groupAutocompleteList.classList.remove('open');
 }
@@ -400,7 +442,8 @@ async function handleSingleItemSubmit(e) {
   const groupName = itemGroupName ? itemGroupName.value.trim() : '';
   const set = targetSet.value;
   let category = categorySelect.value;
-  const isbn = itemIsbnInput ? itemIsbnInput.value.replace(/[-\s]/g, '').trim() || null : null;
+  const cfg = getCategoryConfig(category);
+  const isbn = (cfg.showIsbn && itemIsbnInput) ? itemIsbnInput.value.replace(/[-\s]/g, '').trim() || null : null;
   let coverUrl = itemCoverUrl ? itemCoverUrl.value.trim() : '';
   const privateComment = itemPrivateComment ? itemPrivateComment.value.trim() : '';
 
@@ -414,17 +457,16 @@ async function handleSingleItemSubmit(e) {
     }
   }
 
-  const isComicOrManga = /manga|comic|fumett/i.test(category);
-  const isVariantChecked = isComicOrManga && itemVariantCheckbox ? itemVariantCheckbox.checked : false;
+  const isVariantChecked = cfg.showVariant && itemVariantCheckbox ? itemVariantCheckbox.checked : false;
   const isReadChecked = itemReadCheckbox ? itemReadCheckbox.checked : false;
 
-  const rawNum = itemNumber.value.trim();
+  const rawNum = cfg.showFormVolume ? itemNumber.value.trim() : '';
   const numInTitleMatch = title.match(/^(.*?)\s+#?(\d+)$/);
-  if (numInTitleMatch && rawNum === numInTitleMatch[2]) {
+  if (cfg.showFormVolume && numInTitleMatch && rawNum === numInTitleMatch[2]) {
     title = numInTitleMatch[1];
   }
 
-  const number = cleanVolumeNumber(rawNum) || null;
+  const number = cfg.showFormVolume ? (cleanVolumeNumber(rawNum) || null) : null;
   const date = (set === 'Acquisti') ? (itemDate.value || null) : null;
   const completed = (set === 'Acquisti' || set === 'Posseduti') ? itemCompletedCheckbox.checked : false;
 
@@ -442,37 +484,69 @@ async function handleSingleItemSubmit(e) {
     }
   }
 
-  let finalItem = null;
+  let itemsToSync = [];
 
   if (idToEdit) {
     const existing = appData.items.find(i => i.id == idToEdit);
     if (existing) {
       const prev = { ...existing };
-      existing.title = title;
-      existing.groupName = groupName;
-      existing.set = set;
-      existing.category = category;
-      existing.date = date;
-      existing.number = number;
-      existing.isbn = isbn;
-      existing.coverUrl = coverUrl;
-      existing.completed = completed;
-      existing.isRead = isReadChecked;
-      existing.rating = rating;
-      existing.unplayed = unplayed;
-      existing.isVariant = isVariantChecked;
-      existing.privateComment = privateComment;
-      finalItem = existing;
-      pushHistoryAction({ type: 'UPDATE', prev, next: { ...existing } });
 
-      appData.items.forEach(other => {
-        if (other.id !== existing.id && other.title.trim().toLowerCase() === title.toLowerCase() && (other.category || 'Generale') === category) {
-          other.groupName = groupName;
+      if (currentEditScope === 'series' && currentEditSeriesItems && currentEditSeriesItems.length > 1) {
+        currentEditSeriesItems.forEach(vol => {
+          vol.title = title;
+          vol.category = category;
+          vol.groupName = groupName;
+          vol.coverUrl = coverUrl;
+          vol.rating = rating;
+          vol.completed = completed;
+          vol.isRead = isReadChecked;
+          vol.unplayed = unplayed;
+          vol.privateComment = privateComment;
+          if (vol.set === 'Posseduti' || vol.set === 'Voti') {
+            vol.date = null;
+          }
+        });
+
+        existing.set = set;
+        existing.date = date;
+        existing.number = number;
+        existing.isbn = isbn;
+        existing.isVariant = isVariantChecked;
+        if (set === 'Posseduti') {
+          existing.purchased = true;
+          existing.date = null;
         }
-      });
+
+        itemsToSync = [...currentEditSeriesItems];
+        if (!itemsToSync.some(v => v.id === existing.id)) {
+          itemsToSync.push(existing);
+        }
+      } else {
+        existing.title = title;
+        existing.groupName = groupName;
+        existing.set = set;
+        existing.category = category;
+        existing.date = date;
+        existing.number = number;
+        existing.isbn = isbn;
+        existing.coverUrl = coverUrl;
+        existing.completed = completed;
+        existing.isRead = isReadChecked;
+        existing.rating = rating;
+        existing.unplayed = unplayed;
+        existing.isVariant = isVariantChecked;
+        existing.privateComment = privateComment;
+        if (set === 'Posseduti') {
+          existing.purchased = true;
+          existing.date = null;
+        }
+        itemsToSync = [existing];
+      }
+
+      pushHistoryAction({ type: 'UPDATE', prev, next: { ...existing } });
     }
   } else {
-    finalItem = {
+    const finalItem = {
       id: generateUniqueId(),
       title,
       groupName,
@@ -495,10 +569,15 @@ async function handleSingleItemSubmit(e) {
     };
     appData.items.unshift(finalItem);
     pushHistoryAction({ type: 'INSERT', data: { ...finalItem } });
+    itemsToSync = [finalItem];
   }
 
   saveData();
-  if (finalItem) syncItemToSupabase(finalItem, saveData);
+  if (itemsToSync.length > 1) {
+    syncBatchItemsToSupabase(itemsToSync);
+  } else if (itemsToSync.length === 1) {
+    syncItemToSupabase(itemsToSync[0], saveData);
+  }
   closeModal();
   callbacks.updateCategoryDropdown();
 
