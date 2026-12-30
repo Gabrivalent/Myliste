@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/modals.css">
   <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/carte.css">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -116,6 +117,15 @@
           </div>
           <span class="nav-label">Liste</span>
         </button>
+
+        <button class="nav-item-btn" data-set="Carte" type="button" role="tab" aria-selected="false" title="Carte">
+          <div class="nav-icon">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M6 2h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v14h9V4H6zm13 2h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9v-2h10V6z"/>
+            </svg>
+          </div>
+          <span class="nav-label">Carte</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -200,6 +210,8 @@
         </button>
         <div class="accordion-body" id="purchasedList"></div>
       </section>
+
+      <div id="carteRoot" style="display: none;"></div>
     </main>
   </div>
 
