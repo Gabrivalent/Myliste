@@ -2,6 +2,7 @@ export const CARD_LANGUAGES = [
   { code: 'IT', label: 'IT', name: 'Italiano', flag: '🇮🇹' },
   { code: 'EN', label: 'EN', name: 'Inglese', flag: '🇬🇧' },
   { code: 'JP', label: 'JP', name: 'Giapponese', flag: '🇯🇵' },
+  { code: 'CN', label: 'CN', name: 'Cinese', flag: '🇨🇳' },
   { code: 'FR', label: 'FR', name: 'Francese', flag: '🇫🇷' },
   { code: 'DE', label: 'DE', name: 'Tedesco', flag: '🇩🇪' },
   { code: 'ES', label: 'ES', name: 'Spagnolo', flag: '🇪🇸' },
@@ -57,6 +58,7 @@ function sleep(ms) {
 function tcgdexLangToCardLang(apiLang) {
   if (apiLang === 'it') return 'IT';
   if (apiLang === 'ja') return 'JP';
+  if (apiLang === 'zh-cn' || apiLang === 'zh-tw' || apiLang === 'zh') return 'CN';
   if (apiLang === 'fr') return 'FR';
   if (apiLang === 'de') return 'DE';
   if (apiLang === 'es') return 'ES';
@@ -123,7 +125,8 @@ export const CARD_PROVIDERS = {
     languages: [
       { value: 'it', label: 'Italiano (IT)' },
       { value: 'en', label: 'English (EN)' },
-      { value: 'ja', label: '日本語 (JP)' }
+      { value: 'ja', label: '日本語 (JP)' },
+      { value: 'zh-cn', label: '中文 (CN)' }
     ],
     defaultLanguage: 'it',
 
@@ -216,7 +219,8 @@ export const CARD_PROVIDERS = {
     languages: [
       { value: 'IT', label: 'Salva come IT' },
       { value: 'EN', label: 'Salva come EN' },
-      { value: 'JP', label: 'Salva come JP' }
+      { value: 'JP', label: 'Salva come JP' },
+      { value: 'CN', label: 'Salva come CN' }
     ],
     defaultLanguage: 'IT',
 
@@ -338,7 +342,8 @@ export const CARD_PROVIDERS = {
     languages: [
       { value: 'IT', label: 'Salva come IT' },
       { value: 'EN', label: 'Salva come EN' },
-      { value: 'JP', label: 'Salva come JP' }
+      { value: 'JP', label: 'Salva come JP' },
+      { value: 'CN', label: 'Salva come CN' }
     ],
     defaultLanguage: 'EN',
 
