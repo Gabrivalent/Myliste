@@ -63,12 +63,63 @@ function tcgdexLangToCardLang(apiLang) {
   return 'EN';
 }
 
+function isPokemonSecretOrSubset(localId, officialCount) {
+  const raw = String(localId || '').trim();
+  if (!raw) return false;
+  if (/^(TG|GG|SV|SH)/i.test(raw)) return true;
+  if (officialCount > 0) {
+    const match = raw.match(/^0*(\d+)$/);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > officialCount) return true;
+    }
+  }
+  return false;
+}
+
+export async function enrichTcgdexRarities(cards, lang = 'it', onProgress) {
+  const targets = cards.filter((c) => c.external_id && !c.rarity);
+  const total = targets.length;
+  if (total === 0) return cards;
+
+  const CONCURRENCY = 6;
+  let done = 0;
+
+  for (let i = 0; i < total; i += CONCURRENCY) {
+    const batch = targets.slice(i, i + CONCURRENCY);
+    await Promise.all(batch.map(async (card) => {
+      try {
+        const res = await fetch(`https://api.tcgdex.net/v2/${encodeURIComponent(lang)}/cards/${encodeURIComponent(card.external_id)}`);
+        if (res.ok) {
+          const detail = await res.json();
+          if (detail && detail.rarity) {
+            card.rarity = String(detail.rarity);
+          }
+        }
+      } catch {
+      } finally {
+        done += 1;
+      }
+    }));
+
+    if (onProgress) {
+      onProgress(done, total);
+    }
+    if (i + CONCURRENCY < total) {
+      await sleep(60);
+    }
+  }
+
+  return cards;
+}
+
 export const CARD_PROVIDERS = {
   pokemon_tcgdex: {
     id: 'pokemon_tcgdex',
     label: 'Pokémon TCG (TCGdex)',
     gameName: 'Pokémon TCG',
     supportsLanguage: true,
+    supportsRarityEnrich: true,
     languages: [
       { value: 'it', label: 'Italiano (IT)' },
       { value: 'en', label: 'English (EN)' },
@@ -92,6 +143,7 @@ export const CARD_PROVIDERS = {
           code: s.id ? String(s.id).toUpperCase() : '',
           name: s.name || s.id || 'Set Pokémon',
           cardCount: Number(s.cardCount?.total || s.cardCount?.official || 0),
+          officialCount: Number(s.cardCount?.official || 0),
           releaseDate: s.releaseDate || '',
           coverUrl: s.logo ? `${s.logo}.webp` : (s.symbol ? `${s.symbol}.webp` : ''),
           lang
@@ -111,21 +163,26 @@ export const CARD_PROVIDERS = {
       const detail = await res.json();
 
       const defaultLang = tcgdexLangToCardLang(lang);
+      const officialCount = Number(detail.cardCount?.official || setMeta.officialCount || 0);
       const cardsList = Array.isArray(detail.cards) ? detail.cards : [];
 
-      const mappedCards = cardsList.map((c) => ({
-        external_id: c.id || '',
-        number: c.localId != null ? String(c.localId) : '',
-        name: c.name || 'Carta Pokémon',
-        rarity: c.rarity || '',
-        image_url: c.image ? `${c.image}/high.webp` : '',
-        owned: false,
-        quantity: 0,
-        language: defaultLang,
-        variant: 'Normal',
-        condition: 'NM',
-        notes: ''
-      }));
+      const mappedCards = cardsList.map((c) => {
+        const localId = c.localId != null ? String(c.localId) : '';
+        return {
+          external_id: c.id || '',
+          number: localId,
+          name: c.name || 'Carta Pokémon',
+          rarity: c.rarity || '',
+          image_url: c.image ? `${c.image}/high.webp` : '',
+          is_secret: isPokemonSecretOrSubset(localId, officialCount),
+          owned: false,
+          quantity: 0,
+          language: defaultLang,
+          variant: 'Normal',
+          condition: 'NM',
+          notes: ''
+        };
+      });
 
       const coverUrl = detail.logo
         ? `${detail.logo}.webp`
@@ -139,6 +196,12 @@ export const CARD_PROVIDERS = {
           cover_url: coverUrl,
           is_custom: false
         },
+        meta: {
+          providerId: 'pokemon_tcgdex',
+          lang,
+          officialCount,
+          supportsRarityEnrich: true
+        },
         cards: mappedCards
       };
     }
@@ -149,6 +212,7 @@ export const CARD_PROVIDERS = {
     label: 'Yu-Gi-Oh! (YGOPRODeck)',
     gameName: 'Yu-Gi-Oh!',
     supportsLanguage: true,
+    supportsRarityEnrich: false,
     languages: [
       { value: 'IT', label: 'Salva come IT' },
       { value: 'EN', label: 'Salva come EN' },
@@ -210,17 +274,20 @@ export const CARD_PROVIDERS = {
             const uniqueKey = `${ms.set_code || ''}_${ms.set_rarity || ''}`;
             if (seenCodes.has(uniqueKey)) return;
             seenCodes.add(uniqueKey);
+            const rarityStr = ms.set_rarity || '';
+            const isAlt = /(secret|collector|quarter|ultimate|ghost|starlight|ultra)/i.test(rarityStr);
 
             mappedCards.push({
               external_id: String(c.id || ''),
               number: ms.set_code || '',
               name: c.name || 'Carta Yu-Gi-Oh!',
-              rarity: ms.set_rarity || '',
+              rarity: rarityStr,
               image_url: primaryImg,
+              is_secret: isAlt,
               owned: false,
               quantity: 0,
               language: defaultLang,
-              variant: ms.set_rarity || 'Common',
+              variant: rarityStr || 'Common',
               condition: 'NM',
               notes: ''
             });
@@ -232,6 +299,7 @@ export const CARD_PROVIDERS = {
             name: c.name || 'Carta Yu-Gi-Oh!',
             rarity: '',
             image_url: primaryImg,
+            is_secret: false,
             owned: false,
             quantity: 0,
             language: defaultLang,
@@ -250,6 +318,12 @@ export const CARD_PROVIDERS = {
           cover_url: setMeta.coverUrl || (mappedCards.find((c) => c.image_url)?.image_url || ''),
           is_custom: false
         },
+        meta: {
+          providerId: 'yugioh_ygoprodeck',
+          lang: defaultLang,
+          officialCount: 0,
+          supportsRarityEnrich: false
+        },
         cards: mappedCards
       };
     }
@@ -260,6 +334,7 @@ export const CARD_PROVIDERS = {
     label: 'Magic: The Gathering (Scryfall)',
     gameName: 'Magic: The Gathering',
     supportsLanguage: true,
+    supportsRarityEnrich: false,
     languages: [
       { value: 'IT', label: 'Salva come IT' },
       { value: 'EN', label: 'Salva come EN' },
@@ -310,6 +385,10 @@ export const CARD_PROVIDERS = {
           const imgObj = c.image_uris || (c.card_faces && c.card_faces[0]?.image_uris) || {};
           const imageUrl = imgObj.normal || imgObj.large || imgObj.small || '';
           const rarityLabel = c.rarity ? (c.rarity.charAt(0).toUpperCase() + c.rarity.slice(1)) : '';
+          const frameEffects = Array.isArray(c.frame_effects) ? c.frame_effects : [];
+          const isAlt = c.border_color === 'borderless' ||
+            Boolean(c.full_art) ||
+            frameEffects.some((fe) => ['showcase', 'extendedart', 'etched', 'inverted'].includes(fe));
 
           mappedCards.push({
             external_id: c.id || '',
@@ -317,10 +396,11 @@ export const CARD_PROVIDERS = {
             name: c.printed_name || c.name || 'Carta Magic',
             rarity: rarityLabel,
             image_url: imageUrl,
+            is_secret: isAlt,
             owned: false,
             quantity: 0,
             language: defaultLang,
-            variant: 'Normal',
+            variant: isAlt ? 'Showcase / Alt' : 'Normal',
             condition: 'NM',
             notes: ''
           });
@@ -338,6 +418,12 @@ export const CARD_PROVIDERS = {
           name: setMeta.name,
           cover_url: mappedCards.find((c) => c.image_url)?.image_url || setMeta.coverUrl || '',
           is_custom: false
+        },
+        meta: {
+          providerId: 'magic_scryfall',
+          lang: defaultLang,
+          officialCount: 0,
+          supportsRarityEnrich: false
         },
         cards: mappedCards
       };
