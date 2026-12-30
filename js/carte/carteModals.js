@@ -6,6 +6,7 @@ import {
   updateCard,
   deleteCard,
   getCardHighResUrl,
+  getCardThumbUrl,
   getGamesSummary
 } from './carteData.js';
 
@@ -16,6 +17,7 @@ import {
   CARD_PROVIDERS,
   getProvidersList,
   getVariantsForGame,
+  enrichTcgdexRarities,
   parseImportedSetJson
 } from './carteProviders.js';
 
@@ -138,7 +140,7 @@ export function openCardDetailModal(card, setObj, callbacks = {}) {
         <div class="carte-detail-visual-col">
           <div class="carte-detail-img-frame ${draftOwned ? 'is-owned' : 'is-missing'}" id="carteDetailImgFrame">
             ${highResUrl
-              ? `<img src="${esc(highResUrl)}" alt="${esc(card.name)}" decoding="async" id="carteDetailImg">`
+              ? `<img src="${esc(highResUrl)}" alt="${esc(card.name)}" decoding="async" referrerpolicy="no-referrer" id="carteDetailImg">`
               : `<div class="carte-img-placeholder"><span>${esc(card.name)}</span></div>`}
           </div>
           <div class="carte-detail-status-badge ${draftOwned ? 'owned' : 'missing'}" id="carteDetailStatusBadge">
@@ -512,7 +514,7 @@ export function openAddCardModal(setObj, callbacks = {}) {
   imgInput.addEventListener('input', () => {
     const val = imgInput.value.trim();
     preview.innerHTML = val
-      ? `<img src="${esc(val)}" alt="" onerror="this.remove();">`
+      ? `<img src="${esc(val)}" alt="" referrerpolicy="no-referrer" onerror="this.remove();">`
       : '<span>IMG</span>';
   });
 
@@ -567,74 +569,115 @@ export function openImportSetModal(defaultGame = '', callbacks = {}) {
   else if (defaultGame.toLowerCase().includes('magic')) selectedProviderId = 'magic_scryfall';
 
   let loadedSets = [];
-  let isImporting = false;
+  let isBusy = false;
+
+  let pendingImport = null;
+  let previewOnlySecret = false;
+  let previewSelectedRarities = new Set();
+  let previewSearch = '';
+  let previewExcludedIdx = new Set();
+  let raritiesLoaded = false;
 
   const { backdrop, close } = mountBackdrop(`
     <div class="carte-modal-card carte-import-modal" role="dialog" aria-modal="true">
       <div class="carte-modal-header">
-        <h3>Importa Espansione</h3>
+        <h3 id="carteImportModalTitle">Importa Espansione</h3>
         <button type="button" class="carte-close-btn" id="carteImportCloseBtn" aria-label="Chiudi">&times;</button>
       </div>
 
-      <div class="carte-import-tabs">
-        <button type="button" class="carte-tab-btn active" data-tab="api">Da API Online</button>
-        <button type="button" class="carte-tab-btn" data-tab="json">Da File JSON</button>
+      <div id="carteImportSelectStep">
+        <div class="carte-import-tabs">
+          <button type="button" class="carte-tab-btn active" data-tab="api">Da API Online</button>
+          <button type="button" class="carte-tab-btn" data-tab="json">Da File JSON</button>
+        </div>
+
+        <div id="carteImportApiPane" class="carte-import-pane">
+          <div class="carte-two-col-row">
+            <div class="carte-field-block">
+              <label class="carte-field-label" for="carteProviderSelect">Gioco / Database</label>
+              <select id="carteProviderSelect" class="carte-select">
+                ${providers.map((p) => `<option value="${esc(p.id)}" ${p.id === selectedProviderId ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="carte-field-block" id="carteProviderLangWrap">
+              <label class="carte-field-label" for="carteProviderLang">Lingua</label>
+              <select id="carteProviderLang" class="carte-select"></select>
+            </div>
+          </div>
+
+          <div class="carte-field-block">
+            <input type="text" id="carteProviderSearch" class="carte-input" placeholder="Filtra espansioni per nome o codice (es. 151, LOB, Base)...">
+          </div>
+
+          <div class="carte-import-status" id="carteImportStatus" style="display: none;"></div>
+          <div class="carte-provider-sets-list" id="carteProviderSetsList">
+            <div class="carte-empty-inline">Caricamento espansioni...</div>
+          </div>
+        </div>
+
+        <div id="carteImportJsonPane" class="carte-import-pane" style="display: none;">
+          <p class="carte-help-text">Importa un file JSON esportato da Myliste oppure un elenco JSON di carte per creare subito una raccolta.</p>
+          <div class="carte-two-col-row">
+            <div class="carte-field-block">
+              <label class="carte-field-label" for="carteJsonGame">Gioco (se non nel JSON)</label>
+              <input type="text" id="carteJsonGame" class="carte-input" value="${esc(defaultGame || 'Pokémon TCG')}">
+            </div>
+            <div class="carte-field-block">
+              <label class="carte-field-label" for="carteJsonName">Nome Set (se non nel JSON)</label>
+              <input type="text" id="carteJsonName" class="carte-input" placeholder="es. Raccolta Custom">
+            </div>
+          </div>
+
+          <input type="file" id="carteJsonFileInput" accept=".json,application/json" style="display: none;">
+          <button type="button" class="carte-btn carte-btn-secondary" id="cartePickJsonBtn" style="width: 100%;">
+            Scegli file .JSON dal dispositivo
+          </button>
+
+          <div class="carte-field-block">
+            <label class="carte-field-label" for="carteJsonTextarea">Oppure incolla JSON</label>
+            <textarea id="carteJsonTextarea" class="carte-textarea" rows="5" placeholder='[{"name":"Pikachu","number":"025/165","image_url":"https://..."}]'></textarea>
+          </div>
+
+          <div class="carte-modal-footer">
+            <button type="button" class="carte-btn carte-btn-secondary" id="carteJsonCancelBtn">Annulla</button>
+            <button type="button" class="carte-btn carte-btn-primary" id="carteJsonImportBtn">Importa JSON</button>
+          </div>
+        </div>
       </div>
 
-      <div id="carteImportApiPane" class="carte-import-pane">
-        <div class="carte-two-col-row">
-          <div class="carte-field-block">
-            <label class="carte-field-label" for="carteProviderSelect">Gioco / Database</label>
-            <select id="carteProviderSelect" class="carte-select">
-              ${providers.map((p) => `<option value="${esc(p.id)}" ${p.id === selectedProviderId ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
-            </select>
+      <div id="carteImportPreviewStep" style="display: none; flex-direction: column; gap: 0.75rem;">
+        <div id="cartePreviewSummary" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;"></div>
+
+        <div id="cartePreviewControls" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;"></div>
+
+        <div id="cartePreviewRaritiesWrap" style="display: none; flex-direction: column; gap: 0.4rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+            <span class="carte-field-label">Filtra per rarità:</span>
+            <div style="display: flex; gap: 0.35rem;">
+              <button type="button" class="carte-pill-btn" id="carteRarityAllBtn" style="padding: 2px 8px; font-size: 0.7rem;">Tutte</button>
+              <button type="button" class="carte-pill-btn" id="carteRarityNoneBtn" style="padding: 2px 8px; font-size: 0.7rem;">Nessuna</button>
+            </div>
           </div>
-          <div class="carte-field-block" id="carteProviderLangWrap">
-            <label class="carte-field-label" for="carteProviderLang">Lingua</label>
-            <select id="carteProviderLang" class="carte-select"></select>
-          </div>
+          <div id="cartePreviewRaritiesList" class="carte-pills-row"></div>
         </div>
 
-        <div class="carte-field-block">
-          <input type="text" id="carteProviderSearch" class="carte-input" placeholder="Filtra espansioni per nome o codice (es. 151, LOB, Base)...">
-        </div>
+        <div class="carte-import-status" id="cartePreviewStatus" style="display: none;"></div>
 
-        <div class="carte-import-status" id="carteImportStatus" style="display: none;"></div>
-        <div class="carte-provider-sets-list" id="carteProviderSetsList">
-          <div class="carte-empty-inline">Caricamento espansioni...</div>
-        </div>
-      </div>
+        <input type="text" id="cartePreviewSearch" class="carte-input" placeholder="Cerca carta nell'anteprima per nome o numero...">
 
-      <div id="carteImportJsonPane" class="carte-import-pane" style="display: none;">
-        <p class="carte-help-text">Importa un file JSON esportato da Myliste oppure un elenco JSON di carte per creare subito una raccolta.</p>
-        <div class="carte-two-col-row">
-          <div class="carte-field-block">
-            <label class="carte-field-label" for="carteJsonGame">Gioco (se non nel JSON)</label>
-            <input type="text" id="carteJsonGame" class="carte-input" value="${esc(defaultGame || 'Pokémon TCG')}">
-          </div>
-          <div class="carte-field-block">
-            <label class="carte-field-label" for="carteJsonName">Nome Set (se non nel JSON)</label>
-            <input type="text" id="carteJsonName" class="carte-input" placeholder="es. Raccolta Custom">
-          </div>
-        </div>
+        <div id="cartePreviewGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem; max-height: 36vh; overflow-y: auto; padding-right: 4px;"></div>
 
-        <input type="file" id="carteJsonFileInput" accept=".json,application/json" style="display: none;">
-        <button type="button" class="carte-btn carte-btn-secondary" id="cartePickJsonBtn" style="width: 100%;">
-          Scegli file .JSON dal dispositivo
-        </button>
-
-        <div class="carte-field-block">
-          <label class="carte-field-label" for="carteJsonTextarea">Oppure incolla JSON</label>
-          <textarea id="carteJsonTextarea" class="carte-textarea" rows="5" placeholder='[{"name":"Pikachu","number":"025/165","image_url":"https://..."}]'></textarea>
-        </div>
-
-        <div class="carte-modal-footer">
-          <button type="button" class="carte-btn carte-btn-secondary" id="carteJsonCancelBtn">Annulla</button>
-          <button type="button" class="carte-btn carte-btn-primary" id="carteJsonImportBtn">Importa JSON</button>
+        <div class="carte-modal-footer carte-detail-footer">
+          <button type="button" class="carte-btn carte-btn-secondary" id="cartePreviewBackBtn">‹ Indietro</button>
+          <button type="button" class="carte-btn carte-btn-primary" id="cartePreviewConfirmBtn">Salva Carte</button>
         </div>
       </div>
     </div>
   `);
+
+  const modalTitle = backdrop.querySelector('#carteImportModalTitle');
+  const selectStep = backdrop.querySelector('#carteImportSelectStep');
+  const previewStep = backdrop.querySelector('#carteImportPreviewStep');
 
   const providerSelect = backdrop.querySelector('#carteProviderSelect');
   const langSelect = backdrop.querySelector('#carteProviderLang');
@@ -642,6 +685,16 @@ export function openImportSetModal(defaultGame = '', callbacks = {}) {
   const searchInput = backdrop.querySelector('#carteProviderSearch');
   const listEl = backdrop.querySelector('#carteProviderSetsList');
   const statusEl = backdrop.querySelector('#carteImportStatus');
+
+  const previewSummary = backdrop.querySelector('#cartePreviewSummary');
+  const previewControls = backdrop.querySelector('#cartePreviewControls');
+  const previewRaritiesWrap = backdrop.querySelector('#cartePreviewRaritiesWrap');
+  const previewRaritiesList = backdrop.querySelector('#cartePreviewRaritiesList');
+  const previewStatus = backdrop.querySelector('#cartePreviewStatus');
+  const previewSearchInput = backdrop.querySelector('#cartePreviewSearch');
+  const previewGrid = backdrop.querySelector('#cartePreviewGrid');
+  const previewConfirmBtn = backdrop.querySelector('#cartePreviewConfirmBtn');
+  const previewBackBtn = backdrop.querySelector('#cartePreviewBackBtn');
 
   const setStatus = (msg, isError = false) => {
     if (!msg) {
@@ -652,6 +705,196 @@ export function openImportSetModal(defaultGame = '', callbacks = {}) {
     statusEl.style.display = 'block';
     statusEl.className = `carte-import-status ${isError ? 'is-error' : ''}`;
     statusEl.textContent = msg;
+  };
+
+  const setPreviewStatus = (msg, isError = false) => {
+    if (!msg) {
+      previewStatus.style.display = 'none';
+      previewStatus.textContent = '';
+      return;
+    }
+    previewStatus.style.display = 'block';
+    previewStatus.className = `carte-import-status ${isError ? 'is-error' : ''}`;
+    previewStatus.textContent = msg;
+  };
+
+  const getFilteredIndices = () => {
+    if (!pendingImport) return [];
+    const hasRarityFilter = previewSelectedRarities.size > 0;
+    const allRaritiesCount = new Set(pendingImport.cards.map((c) => c.rarity).filter(Boolean)).size;
+    const q = previewSearch.trim().toLowerCase();
+
+    return pendingImport.cards
+      .map((card, idx) => ({ card, idx }))
+      .filter(({ card }) => {
+        if (previewOnlySecret && !card.is_secret) return false;
+        if (raritiesLoaded && allRaritiesCount > 0) {
+          if (!hasRarityFilter) return false;
+          if (card.rarity && !previewSelectedRarities.has(card.rarity)) return false;
+          if (!card.rarity && previewSelectedRarities.size < allRaritiesCount) return false;
+        }
+        if (q) {
+          const matchName = (card.name || '').toLowerCase().includes(q);
+          const matchNum = (card.number || '').toLowerCase().includes(q);
+          if (!matchName && !matchNum) return false;
+        }
+        return true;
+      });
+  };
+
+  const getFinalCardsToSave = () => {
+    if (!pendingImport) return [];
+    const hasRarityFilter = previewSelectedRarities.size > 0;
+    const allRaritiesCount = new Set(pendingImport.cards.map((c) => c.rarity).filter(Boolean)).size;
+
+    return pendingImport.cards.filter((card, idx) => {
+      if (previewExcludedIdx.has(idx)) return false;
+      if (previewOnlySecret && !card.is_secret) return false;
+      if (raritiesLoaded && allRaritiesCount > 0) {
+        if (!hasRarityFilter) return false;
+        if (card.rarity && !previewSelectedRarities.has(card.rarity)) return false;
+        if (!card.rarity && previewSelectedRarities.size < allRaritiesCount) return false;
+      }
+      return true;
+    });
+  };
+
+  const renderPreview = () => {
+    if (!pendingImport) return;
+    const cards = pendingImport.cards;
+    const secretCount = cards.filter((c) => c.is_secret).length;
+    const finalCards = getFinalCardsToSave();
+    const visibleItems = getFilteredIndices();
+
+    previewSummary.innerHTML = `
+      <div>
+        <div style="font-weight: 800; font-size: 0.96rem; color: #f8fafc;">${esc(pendingImport.set.name)}</div>
+        <div style="font-size: 0.76rem; color: #94a3b8;">${esc(pendingImport.set.game)}${pendingImport.set.code ? ` • ${esc(pendingImport.set.code)}` : ''}${pendingImport.meta?.officialCount ? ` • Base: ${pendingImport.meta.officialCount}` : ''}</div>
+      </div>
+      <span class="carte-badge-code" style="font-size: 0.76rem; padding: 4px 10px;">${finalCards.length} / ${cards.length} selezionate</span>
+    `;
+
+    const canEnrich = Boolean(pendingImport.meta?.supportsRarityEnrich) && cards.some((c) => c.external_id && !c.rarity);
+    previewControls.innerHTML = `
+      ${secretCount > 0 ? `
+        <button type="button" class="carte-filter-chip ${previewOnlySecret ? 'active' : ''}" id="carteToggleSecretBtn">
+          Solo fuoriserie / alt (${secretCount})
+        </button>
+      ` : ''}
+      ${canEnrich ? `
+        <button type="button" class="carte-btn carte-btn-secondary carte-btn-sm" id="carteLoadRaritiesBtn" ${isBusy ? 'disabled' : ''}>
+          Carica rarità esatte (TCGdex)
+        </button>
+      ` : ''}
+    `;
+
+    previewControls.querySelector('#carteToggleSecretBtn')?.addEventListener('click', () => {
+      previewOnlySecret = !previewOnlySecret;
+      previewExcludedIdx.clear();
+      renderPreview();
+    });
+
+    previewControls.querySelector('#carteLoadRaritiesBtn')?.addEventListener('click', async () => {
+      if (isBusy) return;
+      isBusy = true;
+      const btn = previewControls.querySelector('#carteLoadRaritiesBtn');
+      if (btn) btn.disabled = true;
+      setPreviewStatus('Caricamento rarità esatte in corso (0%)...');
+      try {
+        await enrichTcgdexRarities(pendingImport.cards, pendingImport.meta?.lang || 'it', (done, total) => {
+          const pct = Math.round((done / total) * 100);
+          setPreviewStatus(`Caricamento rarità esatte: ${done}/${total} (${pct}%)...`);
+        });
+        const foundRarities = [...new Set(pendingImport.cards.map((c) => c.rarity).filter(Boolean))];
+        previewSelectedRarities = new Set(foundRarities);
+        raritiesLoaded = foundRarities.length > 0;
+        setPreviewStatus(raritiesLoaded ? `Trovate ${foundRarities.length} rarità! Spunta quelle che vuoi importare.` : 'Nessuna rarità aggiuntiva restituita da TCGdex.');
+      } catch (err) {
+        setPreviewStatus('Errore nel caricamento delle rarità.', true);
+      } finally {
+        isBusy = false;
+        renderPreview();
+      }
+    });
+
+    const uniqueRarities = [...new Set(cards.map((c) => c.rarity).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'it'));
+    if (uniqueRarities.length > 0) {
+      previewRaritiesWrap.style.display = 'flex';
+      previewRaritiesList.innerHTML = uniqueRarities.map((r) => {
+        const count = cards.filter((c) => c.rarity === r).length;
+        const active = previewSelectedRarities.has(r);
+        return `
+          <button type="button" class="carte-pill-btn ${active ? 'active' : ''}" data-rarity-pill="${esc(r)}" style="padding: 3px 9px; font-size: 0.72rem;">
+            ${esc(r)} (${count})
+          </button>
+        `;
+      }).join('');
+
+      previewRaritiesList.querySelectorAll('[data-rarity-pill]').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const r = pill.dataset.rarityPill;
+          if (previewSelectedRarities.has(r)) previewSelectedRarities.delete(r);
+          else previewSelectedRarities.add(r);
+          renderPreview();
+        });
+      });
+    } else {
+      previewRaritiesWrap.style.display = 'none';
+    }
+
+    previewConfirmBtn.disabled = isBusy || finalCards.length === 0;
+    previewConfirmBtn.textContent = `Salva ${finalCards.length} ${finalCards.length === 1 ? 'carta' : 'carte'}`;
+
+    if (visibleItems.length === 0) {
+      previewGrid.innerHTML = '<div class="carte-empty-inline" style="grid-column: 1 / -1;">Nessuna carta corrisponde ai filtri scelti.</div>';
+      return;
+    }
+
+    const MAX_RENDER = 180;
+    const toRender = visibleItems.slice(0, MAX_RENDER);
+    previewGrid.innerHTML = toRender.map(({ card, idx }) => {
+      const checked = !previewExcludedIdx.has(idx);
+      const thumb = getCardThumbUrl(card);
+      return `
+        <div data-preview-idx="${idx}" style="position: relative; border-radius: 10px; overflow: hidden; background: #0d1017; border: 1.5px solid ${checked ? 'rgba(56, 189, 248, 0.75)' : 'rgba(255,255,255,0.08)'}; opacity: ${checked ? '1' : '0.42'}; filter: ${checked ? 'none' : 'grayscale(100%)'}; cursor: pointer;">
+          <div style="aspect-ratio: 5 / 7; position: relative; background: #0d1017;">
+            ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block;">` : ''}
+            ${card.is_secret ? `<span style="position:absolute;top:4px;left:4px;padding:1px 5px;border-radius:5px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.6);color:#7dd3fc;font-size:0.58rem;font-weight:800;">ALT</span>` : ''}
+            <span style="position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:${checked ? '#38bdf8' : 'rgba(15,23,42,0.85)'};color:${checked ? '#0b1120' : '#94a3b8'};display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:800;">${checked ? '✓' : ''}</span>
+          </div>
+          <div style="padding: 3px 5px; font-size: 0.66rem; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            ${card.number ? `<strong style="color:#38bdf8;">#${esc(card.number)}</strong> ` : ''}${esc(card.name)}
+          </div>
+        </div>
+      `;
+    }).join('') + (visibleItems.length > MAX_RENDER ? `<div class="carte-empty-inline" style="grid-column: 1 / -1; padding: 0.6rem;">Mostrate ${MAX_RENDER} di ${visibleItems.length} carte (verranno comunque salvate tutte le ${finalCards.length} selezionate).</div>` : '');
+
+    previewGrid.querySelectorAll('[data-preview-idx]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.dataset.previewIdx);
+        if (previewExcludedIdx.has(idx)) previewExcludedIdx.delete(idx);
+        else previewExcludedIdx.add(idx);
+        renderPreview();
+      });
+    });
+  };
+
+  const openPreviewStep = (result) => {
+    pendingImport = result;
+    previewOnlySecret = false;
+    previewSearch = '';
+    previewExcludedIdx.clear();
+    previewSearchInput.value = '';
+    setPreviewStatus('');
+
+    const foundRarities = [...new Set((result.cards || []).map((c) => c.rarity).filter(Boolean))];
+    raritiesLoaded = foundRarities.length > 0;
+    previewSelectedRarities = new Set(foundRarities);
+
+    modalTitle.textContent = 'Filtra e Conferma Import';
+    selectStep.style.display = 'none';
+    previewStep.style.display = 'flex';
+    renderPreview();
   };
 
   const populateLangOptions = () => {
@@ -682,7 +925,7 @@ export function openImportSetModal(defaultGame = '', callbacks = {}) {
     listEl.innerHTML = filtered.map((s, idx) => `
       <div class="carte-provider-set-row">
         <div class="carte-provider-set-thumb">
-          ${s.coverUrl ? `<img src="${esc(s.coverUrl)}" alt="" loading="lazy" onerror="this.remove();">` : `<span>${esc((s.code || s.name).slice(0, 4))}</span>`}
+          ${s.coverUrl ? `<img src="${esc(s.coverUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">` : `<span>${esc((s.code || s.name).slice(0, 4))}</span>`}
         </div>
         <div class="carte-provider-set-info">
           <div class="carte-provider-set-name">${esc(s.name)}</div>
@@ -692,40 +935,37 @@ export function openImportSetModal(defaultGame = '', callbacks = {}) {
             ${s.releaseDate ? `<span>• ${esc(s.releaseDate)}</span>` : ''}
           </div>
         </div>
-        <button type="button" class="carte-btn carte-btn-primary carte-btn-sm" data-import-idx="${idx}" ${isImporting ? 'disabled' : ''}>Importa</button>
+        <button type="button" class="carte-btn carte-btn-primary carte-btn-sm" data-import-idx="${idx}" ${isBusy ? 'disabled' : ''}>Scegli</button>
       </div>
     `).join('');
 
     listEl.querySelectorAll('[data-import-idx]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (isImporting) return;
+        if (isBusy) return;
         const chosen = filtered[Number(btn.dataset.importIdx)];
         if (!chosen) return;
         const provider = CARD_PROVIDERS[providerSelect.value];
         if (!provider) return;
 
-        isImporting = true;
+        isBusy = true;
         btn.disabled = true;
         btn.textContent = '...';
-        setStatus(`Importazione di "${chosen.name}" in corso...`);
+        setStatus(`Caricamento anteprima di "${chosen.name}"...`);
 
         try {
           const result = await provider.fetchSetCards(chosen, (msg) => setStatus(msg));
           if (!result.cards || result.cards.length === 0) {
             throw new Error('Nessuna carta restituita per questa espansione.');
           }
-          setStatus(`Salvataggio di ${result.cards.length} carte su Supabase...`);
-          const created = await createCardSet(result.set, result.cards);
-          close();
-          if (callbacks.onImported) callbacks.onImported(created);
-          if (callbacks.onToast) callbacks.onToast(`Importate ${result.cards.length} carte di "${created.name}"`);
+          setStatus('');
+          openPreviewStep(result);
         } catch (err) {
-          console.error('Errore importazione set:', err);
-          setStatus(`Errore importazione: ${err.message || 'riprova tra poco'}`, true);
-          btn.disabled = false;
-          btn.textContent = 'Importa';
+          console.error('Errore fetch set:', err);
+          setStatus(`Errore caricamento: ${err.message || 'riprova tra poco'}`, true);
         } finally {
-          isImporting = false;
+          isBusy = false;
+          btn.disabled = false;
+          btn.textContent = 'Scegli';
         }
       });
     });
@@ -747,6 +987,54 @@ export function openImportSetModal(defaultGame = '', callbacks = {}) {
 
   backdrop.querySelector('#carteImportCloseBtn').addEventListener('click', close);
   backdrop.querySelector('#carteJsonCancelBtn').addEventListener('click', close);
+
+  previewBackBtn.addEventListener('click', () => {
+    if (isBusy) return;
+    modalTitle.textContent = 'Importa Espansione';
+    previewStep.style.display = 'none';
+    selectStep.style.display = 'block';
+  });
+
+  previewSearchInput.addEventListener('input', (e) => {
+    previewSearch = e.target.value;
+    renderPreview();
+  });
+
+  backdrop.querySelector('#carteRarityAllBtn').addEventListener('click', () => {
+    if (!pendingImport) return;
+    const allRarities = pendingImport.cards.map((c) => c.rarity).filter(Boolean);
+    previewSelectedRarities = new Set(allRarities);
+    renderPreview();
+  });
+
+  backdrop.querySelector('#carteRarityNoneBtn').addEventListener('click', () => {
+    previewSelectedRarities.clear();
+    renderPreview();
+  });
+
+  previewConfirmBtn.addEventListener('click', async () => {
+    if (!pendingImport || isBusy) return;
+    const cardsToSave = getFinalCardsToSave().map(({ is_secret, ...clean }) => clean);
+    if (cardsToSave.length === 0) return;
+
+    isBusy = true;
+    previewConfirmBtn.disabled = true;
+    previewConfirmBtn.textContent = 'Salvataggio...';
+    setPreviewStatus(`Salvataggio di ${cardsToSave.length} carte su Supabase...`);
+
+    try {
+      const created = await createCardSet(pendingImport.set, cardsToSave);
+      close();
+      if (callbacks.onImported) callbacks.onImported(created);
+      if (callbacks.onToast) callbacks.onToast(`Importate ${cardsToSave.length} carte di "${created.name}"`);
+    } catch (err) {
+      console.error('Errore salvataggio set:', err);
+      setPreviewStatus(`Errore salvataggio: ${err.message || 'riprova tra poco'}`, true);
+      isBusy = false;
+      previewConfirmBtn.disabled = false;
+      previewConfirmBtn.textContent = `Salva ${cardsToSave.length} carte`;
+    }
+  });
 
   backdrop.querySelectorAll('.carte-tab-btn').forEach((tabBtn) => {
     tabBtn.addEventListener('click', () => {
