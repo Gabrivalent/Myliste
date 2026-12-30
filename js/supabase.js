@@ -123,6 +123,8 @@ export function formatRowToItem(row) {
   };
 }
 
+let tempIdCounter = 0;
+
 export function createPayloadFromItem(item) {
   const payload = {
     title: String(item.title || 'Senza Titolo').trim(),
@@ -144,8 +146,12 @@ export function createPayloadFromItem(item) {
   };
 
   const numericId = parseInt(item.id, 10);
-  if (!isNaN(numericId) && numericId > 0 && String(item.id).length < 10 && !item._isTempId) {
+  if (!isNaN(numericId) && numericId > 0) {
     payload.id = numericId;
+  } else {
+    tempIdCounter = (tempIdCounter + 1) % 1000;
+    payload.id = Date.now() * 1000 + tempIdCounter;
+    item.id = payload.id;
   }
 
   return payload;
