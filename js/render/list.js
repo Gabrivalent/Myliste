@@ -373,7 +373,23 @@ function renderPossedutiAggregatedLayout(items) {
 
   seriesMap.forEach((vols) => {
     const regularVols = vols.filter(v => !v.isVariant);
-    regularVols.sort((a, b) => (parseInt(cleanVolumeNumber(a.number), 10) || 0) - (parseInt(cleanVolumeNumber(b.number), 10) || 0));
+    const isMediaNoVol = vols.every(v => /videogioc|game|film/i.test(v.category || ''));
+
+    // Per Videogiochi/Film dà priorità a quello con copertina / ore Steam o più recente;
+    // per Manga/Libri/Serie ordina per numero di volume crescente
+    if (isMediaNoVol) {
+      regularVols.sort((a, b) => {
+        const aSteam = /steam|tempo di gioco/i.test(a.privateComment || '') ? 1 : 0;
+        const bSteam = /steam|tempo di gioco/i.test(b.privateComment || '') ? 1 : 0;
+        if (aSteam !== bSteam) return aSteam - bSteam;
+        const aCov = a.coverUrl ? 1 : 0;
+        const bCov = b.coverUrl ? 1 : 0;
+        if (aCov !== bCov) return aCov - bCov;
+        return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+      });
+    } else {
+      regularVols.sort((a, b) => (parseInt(cleanVolumeNumber(a.number), 10) || 0) - (parseInt(cleanVolumeNumber(b.number), 10) || 0));
+    }
 
     const ratedItem = vols.find(v => v.rating !== null && v.rating !== undefined && !v.unplayed);
     const highestVolItem = regularVols.length > 0 ? regularVols[regularVols.length - 1] : vols[0];
@@ -391,7 +407,7 @@ function renderPossedutiAggregatedLayout(items) {
     const groupItem = vols.find(v => v.groupName && v.groupName.trim());
     const resolvedGroupName = groupItem ? groupItem.groupName.trim() : '';
 
-    const missingGaps = calculateMissingGaps(regularVols);
+    const missingGaps = isMediaNoVol ? [] : calculateMissingGaps(regularVols);
     const maxNumClean = cleanVolumeNumber(highestVolItem.number);
 
     aggregatedSeriesList.push({
