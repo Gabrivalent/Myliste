@@ -1,5 +1,118 @@
 export const CATEGORY_COLORS = ['#38bdf8', '#c084fc', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb923c'];
 
+export const CATEGORY_CONFIG = {
+  manga: {
+    showVolume: true,
+    showFormVolume: true,
+    volumeLabel: 'Numero / Vol.',
+    volumePlaceholder: 'Es. 15 (vuoto se unico)',
+    showChapter: true,
+    chapterLabel: 'Capitolo / Progresso',
+    showIsbn: true,
+    showVariant: true,
+    showShelf3D: true,
+    calcGaps: true,
+    readLabel: 'Letto',
+    isEpisodic: false
+  },
+  comics: {
+    showVolume: true,
+    showFormVolume: true,
+    volumeLabel: 'Numero / Vol.',
+    volumePlaceholder: 'Es. 15 (vuoto se unico)',
+    showChapter: true,
+    chapterLabel: 'Capitolo / Progresso',
+    showIsbn: true,
+    showVariant: true,
+    showShelf3D: true,
+    calcGaps: true,
+    readLabel: 'Letto',
+    isEpisodic: false
+  },
+  libri: {
+    showVolume: true,
+    showFormVolume: true,
+    volumeLabel: 'Numero / Vol.',
+    volumePlaceholder: 'Opzionale (es. saga)',
+    showChapter: true,
+    chapterLabel: 'Capitolo / Pagina',
+    showIsbn: true,
+    showVariant: false,
+    showShelf3D: true,
+    calcGaps: false,
+    readLabel: 'Letto',
+    isEpisodic: false
+  },
+  serie: {
+    showVolume: true,
+    showFormVolume: false,
+    volumeLabel: 'Stagione',
+    volumePlaceholder: 'Es. 1',
+    showChapter: true,
+    chapterLabel: 'Episodio',
+    showIsbn: false,
+    showVariant: false,
+    showShelf3D: false,
+    calcGaps: false,
+    readLabel: 'Visto',
+    isEpisodic: true
+  },
+  videogiochi: {
+    showVolume: false,
+    showFormVolume: false,
+    volumeLabel: 'Piattaforma',
+    volumePlaceholder: 'Es. PC, PS5...',
+    showChapter: false,
+    chapterLabel: 'Progresso',
+    showIsbn: false,
+    showVariant: false,
+    showShelf3D: false,
+    calcGaps: false,
+    readLabel: 'Giocato',
+    isEpisodic: false
+  },
+  film: {
+    showVolume: false,
+    showFormVolume: false,
+    volumeLabel: 'Formato',
+    volumePlaceholder: 'Es. 4K, Blu-Ray...',
+    showChapter: false,
+    chapterLabel: 'Progresso',
+    showIsbn: false,
+    showVariant: false,
+    showShelf3D: false,
+    calcGaps: false,
+    readLabel: 'Visto',
+    isEpisodic: false
+  },
+  default: {
+    showVolume: true,
+    showFormVolume: true,
+    volumeLabel: 'Numero / Vol.',
+    volumePlaceholder: 'Es. 15 (vuoto se unico)',
+    showChapter: true,
+    chapterLabel: 'Capitolo / Progresso',
+    showIsbn: true,
+    showVariant: false,
+    showShelf3D: false,
+    calcGaps: true,
+    readLabel: 'Completato',
+    isEpisodic: false
+  }
+};
+
+export function getCategoryConfig(catName) {
+  if (!catName) return CATEGORY_CONFIG.default;
+  const normalized = catName.trim().toLowerCase();
+  if (normalized.includes('manga')) return CATEGORY_CONFIG.manga;
+  if (normalized.includes('comic') || normalized.includes('fumett')) return CATEGORY_CONFIG.comics;
+  if (normalized.includes('libr')) return CATEGORY_CONFIG.libri;
+  if (normalized.includes('serie') || normalized.includes('anime')) return CATEGORY_CONFIG.serie;
+  if (normalized.includes('videogioc') || normalized.includes('game')) return CATEGORY_CONFIG.videogiochi;
+  if (normalized.includes('film')) return CATEGORY_CONFIG.film;
+  return CATEGORY_CONFIG.default;
+}
+
 export function getCategoryColor(catName) {
   if (!catName) return '#38bdf8';
   const normalized = catName.trim().toLowerCase();
