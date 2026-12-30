@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kolekt-cache-v6';
+const CACHE_NAME = 'kolekt-cache-v7';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   './css/components.css',
   './css/modals.css',
   './css/responsive.css',
+  './css/carte.css',
   './js/state.js',
   './js/shelf.js',
   './js/modals.js',
@@ -20,7 +21,11 @@ const ASSETS_TO_CACHE = [
   './js/modals/dialogs.js',
   './js/modals/itemForm.js',
   './js/modals/quickSheet.js',
-  './js/modals/settings.js'
+  './js/modals/settings.js',
+  './js/carte/carteData.js',
+  './js/carte/carteProviders.js',
+  './js/carte/carteModals.js',
+  './js/carte/carteView.js'
 ];
 
 self.addEventListener('install', (event) => {
