@@ -300,11 +300,30 @@ function syncQuickSheetVisuals(item) {
 export function openQuickActionSheet(series) {
   state.currentActiveSeries = series;
   const item = series.representativeItem;
+  const cat = (item.category || '').toLowerCase();
+  const isNoVolMedia = /videogioc|game|film/.test(cat);
+  const isSeriesOrAnime = /serie|anime/.test(cat);
 
   quickSheetTitle.textContent = item.title;
   const cleanNum = cleanVolumeNumber(series.maxNumber || item.number);
   if (quickSheetSubtitle) {
-    quickSheetSubtitle.textContent = cleanNum ? `#${cleanNum}` : '';
+    quickSheetSubtitle.textContent = isNoVolMedia
+      ? (cleanNum || item.category || '')
+      : (cleanNum ? `#${cleanNum}` : (item.category || ''));
+  }
+
+  // Adatta gli stepper in base alla categoria
+  const steppersGrid = quickVolValue ? quickVolValue.closest('.quick-steppers-grid') : null;
+  if (steppersGrid) {
+    steppersGrid.style.display = isNoVolMedia ? 'none' : '';
+    const labels = steppersGrid.querySelectorAll('.quick-step-label');
+    if (isSeriesOrAnime && labels.length >= 2) {
+      labels[0].textContent = 'Stagione';
+      labels[1].textContent = 'Episodio';
+    } else if (labels.length >= 2) {
+      labels[0].textContent = 'Numero / Vol.';
+      labels[1].textContent = 'Capitolo / Progresso';
+    }
   }
 
   quickVolValue.textContent = cleanNum ? `#${cleanNum}` : 'Singolo';
@@ -366,7 +385,7 @@ export async function updateVolumeStep(itemId, delta) {
   saveData();
   await syncItemToSupabase(item, saveData);
   callbacks.renderList();
-  callbacks.showToastNotice(`"${item.title}" aggiornato al Vol. #${nextNum}`);
+  callbacks.showToastNotice(`"${item.title}" aggiornato al #${nextNum}`);
 }
 
 export async function handleDeletePossedutiPrompt(series) {
@@ -381,17 +400,20 @@ export async function handleDeletePossedutiPrompt(series) {
     return;
   }
 
-  const choice = await showCustomSeriesDeleteDialog(title, series.maxNumber, count);
+  const result = await showCustomSeriesDeleteDialog(title, series.allVolumes);
+  if (!result) return;
 
-  if (choice === 'LAST') {
-    callbacks.deleteItemWithUndo(series.representativeItem);
-  } else if (choice === 'ALL') {
+  if (result.action === 'EDIT' && result.item) {
+    callbacks.openEditModal(result.item);
+  } else if (result.action === 'DELETE_ONE' && result.item) {
+    callbacks.deleteItemWithUndo(result.item);
+  } else if (result.action === 'ALL') {
     pushHistoryAction({ type: 'DELETE', data: [...series.allVolumes] });
     const idsToDelete = series.allVolumes.map(v => v.id);
     appData.items = appData.items.filter(i => !idsToDelete.includes(i.id));
     saveData();
     for (const id of idsToDelete) await deleteItemFromSupabase(id);
     callbacks.renderList();
-    callbacks.showToastNotice(`Cancellata l'intera serie "${title}"`);
+    callbacks.showToastNotice(`Cancellate tutte le ${count} schede di "${title}"`);
   }
 }
